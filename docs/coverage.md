@@ -163,9 +163,13 @@ JSON
      `COVERAGE_AZURE_TENANT_ID`, `COVERAGE_AZURE_SUBSCRIPTION_ID`,
      `COVERAGE_AZURE_READER_CLIENT_ID`, `COVERAGE_AZURE_GRANTER_CLIENT_ID`,
      `COVERAGE_AZURE_APPLY_CLIENT_ID`.
-2. Branch protection (or a ruleset) on `main` requiring a reviewed pull request, so changes to the
+2. **Settings → Secrets and variables → Actions → Variables (repository):** once a cloud is set
+   up, set `COVERAGE_AWS_ENABLED` or `COVERAGE_AZURE_ENABLED` to `true`. Until then that cloud's
+   job is skipped, on the weekly schedule and on manual runs. If a cloud is enabled but one of
+   its environment variables is missing, the job fails and names the missing variables.
+3. Branch protection (or a ruleset) on `main` requiring a reviewed pull request, so changes to the
    workflow and the scenarios are reviewed before they can reach the environment.
-3. **Settings → Actions → General:** require approval for workflows from all outside
+4. **Settings → Actions → General:** require approval for workflows from all outside
    collaborators.
 
 #### AWS (sandbox account, eu-west-1)

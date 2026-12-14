@@ -9,6 +9,16 @@ case "${1:-}" in
     set -f
     for id in ${2:-}; do echo "::add-mask::$id"; done
     ;;
+  require)
+    # Fail with the names of the environment variables that aren't set.
+    shift
+    missing=()
+    for name in "$@"; do [ -n "${!name:-}" ] || missing+=("$name"); done
+    if [ "${#missing[@]}" -gt 0 ]; then
+      echo "::error::The coverage environment is missing these variables: ${missing[*]}. See docs/coverage.md."
+      exit 1
+    fi
+    ;;
   validate)
     # Scenario names come from a workflow_dispatch input: allow only names.
     set -f # no glob expansion of the input
@@ -62,5 +72,5 @@ case "${1:-}" in
     fi
     ;;
   *)
-    echo "usage: ci-setup.sh mask|validate|user|azdirs|share|summary ..." >&2; exit 2 ;;
+    echo "usage: ci-setup.sh mask|require|validate|user|azdirs|share|summary ..." >&2; exit 2 ;;
 esac

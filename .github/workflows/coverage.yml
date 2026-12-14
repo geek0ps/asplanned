@@ -10,6 +10,9 @@
 #   `coverage` environment (deployment branches: main only; required reviewers
 #   recommended). Cloud identities trust only that environment's OIDC subject.
 # - No long-lived secrets: OIDC only. Identity IDs are environment variables.
+# - A cloud's job runs only when the repository variable COVERAGE_AWS_ENABLED
+#   or COVERAGE_AZURE_ENABLED is "true", so the weekly run is skipped, not
+#   failed, until that cloud is set up (docs/coverage.md).
 # - Terraform and the providers run as a separate OS user (tfrun), so they
 #   can't read this job's environment (the OIDC request token) from /proc,
 #   and the cloud instance metadata endpoints are blocked for that user.
@@ -40,6 +43,7 @@ jobs:
   aws:
     if: >-
       github.repository == 'geek0ps/asplanned' && github.ref == 'refs/heads/main' &&
+      vars.COVERAGE_AWS_ENABLED == 'true' &&
       (github.event_name == 'schedule' || inputs.cloud == 'all' || inputs.cloud == 'aws')
     runs-on: ubuntu-24.04
     environment: coverage
@@ -61,6 +65,17 @@ jobs:
         with:
           tofu_version: 1.13.11
           tofu_wrapper: false
+      - name: Check the environment variables are set
+        # Only whether each is set: env values are shown in the log, and these
+        # run before the IDs are masked.
+        env:
+          COVERAGE_AWS_ACCOUNT_ID: ${{ vars.COVERAGE_AWS_ACCOUNT_ID != '' && 'set' || '' }}
+          COVERAGE_AWS_READER_ROLE: ${{ vars.COVERAGE_AWS_READER_ROLE != '' && 'set' || '' }}
+          COVERAGE_AWS_APPLY_ROLE: ${{ vars.COVERAGE_AWS_APPLY_ROLE != '' && 'set' || '' }}
+          COVERAGE_AWS_BOUNDARY: ${{ vars.COVERAGE_AWS_BOUNDARY != '' && 'set' || '' }}
+        run: >-
+          tests/coverage/ci-setup.sh require COVERAGE_AWS_ACCOUNT_ID COVERAGE_AWS_READER_ROLE
+          COVERAGE_AWS_APPLY_ROLE COVERAGE_AWS_BOUNDARY
       - name: Mask IDs in the logs
         env:
           IDS: ${{ vars.COVERAGE_AWS_ACCOUNT_ID }}
@@ -107,6 +122,7 @@ jobs:
   azure:
     if: >-
       github.repository == 'geek0ps/asplanned' && github.ref == 'refs/heads/main' &&
+      vars.COVERAGE_AZURE_ENABLED == 'true' &&
       (github.event_name == 'schedule' || inputs.cloud == 'all' || inputs.cloud == 'azure')
     runs-on: ubuntu-24.04
     environment: coverage
@@ -128,6 +144,18 @@ jobs:
         with:
           tofu_version: 1.13.11
           tofu_wrapper: false
+      - name: Check the environment variables are set
+        # Only whether each is set: env values are shown in the log, and these
+        # run before the IDs are masked.
+        env:
+          COVERAGE_AZURE_TENANT_ID: ${{ vars.COVERAGE_AZURE_TENANT_ID != '' && 'set' || '' }}
+          COVERAGE_AZURE_SUBSCRIPTION_ID: ${{ vars.COVERAGE_AZURE_SUBSCRIPTION_ID != '' && 'set' || '' }}
+          COVERAGE_AZURE_READER_CLIENT_ID: ${{ vars.COVERAGE_AZURE_READER_CLIENT_ID != '' && 'set' || '' }}
+          COVERAGE_AZURE_GRANTER_CLIENT_ID: ${{ vars.COVERAGE_AZURE_GRANTER_CLIENT_ID != '' && 'set' || '' }}
+          COVERAGE_AZURE_APPLY_CLIENT_ID: ${{ vars.COVERAGE_AZURE_APPLY_CLIENT_ID != '' && 'set' || '' }}
+        run: >-
+          tests/coverage/ci-setup.sh require COVERAGE_AZURE_TENANT_ID COVERAGE_AZURE_SUBSCRIPTION_ID
+          COVERAGE_AZURE_READER_CLIENT_ID COVERAGE_AZURE_GRANTER_CLIENT_ID COVERAGE_AZURE_APPLY_CLIENT_ID
       - name: Mask IDs in the logs
         env:
           IDS: >-
