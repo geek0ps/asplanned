@@ -102,7 +102,8 @@ identities:
 - Both jobs use the `coverage` environment. The cloud identities trust only that environment's
   OIDC subject, and the environment only deploys from `main`, so a workflow on another branch
   can't get a token they accept, even one pushed by someone with write access.
-- There are no stored secrets. Identity IDs are environment variables.
+- No credentials are stored. The identity IDs are environment secrets only so that GitHub masks
+  them in the logs (variables are printed in plain text); on their own they grant nothing.
 - Terraform and the providers (the public code under test) run as a separate OS user, `tfrun`,
   through a `tofu` wrapper that `sudo`s with an allowlist of variables. That user can't read
   `/proc/<pid>/environ` of the runner's processes, where `ACTIONS_ID_TOKEN_REQUEST_TOKEN` is, so a
@@ -158,15 +159,16 @@ JSON
 1. **Settings → Environments → New environment `coverage`.**
    - Deployment branches and tags: **Selected branches**, add `main` only.
    - Required reviewers: the maintainer. Scheduled runs then wait for approval; that is the point.
-   - Environment variables: `COVERAGE_AWS_ACCOUNT_ID`, `COVERAGE_AWS_READER_ROLE`,
-     `COVERAGE_AWS_APPLY_ROLE`, `COVERAGE_AWS_BOUNDARY` (the boundary policy's ARN),
+   - Environment secrets (not variables, so the IDs are masked in the logs):
+     `COVERAGE_AWS_ACCOUNT_ID`, `COVERAGE_AWS_READER_ROLE`, `COVERAGE_AWS_APPLY_ROLE`,
+     `COVERAGE_AWS_BOUNDARY` (the boundary policy's ARN),
      `COVERAGE_AZURE_TENANT_ID`, `COVERAGE_AZURE_SUBSCRIPTION_ID`,
      `COVERAGE_AZURE_READER_CLIENT_ID`, `COVERAGE_AZURE_GRANTER_CLIENT_ID`,
      `COVERAGE_AZURE_APPLY_CLIENT_ID`.
 2. **Settings → Secrets and variables → Actions → Variables (repository):** once a cloud is set
    up, set `COVERAGE_AWS_ENABLED` or `COVERAGE_AZURE_ENABLED` to `true`. Until then that cloud's
    job is skipped, on the weekly schedule and on manual runs. If a cloud is enabled but one of
-   its environment variables is missing, the job fails and names the missing variables.
+   its environment secrets is missing, the job fails and names the missing secrets.
 3. Branch protection (or a ruleset) on `main` requiring a reviewed pull request, so changes to the
    workflow and the scenarios are reviewed before they can reach the environment.
 4. **Settings → Actions → General:** require approval for workflows from all outside

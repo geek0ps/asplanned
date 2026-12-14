@@ -9,7 +9,8 @@
 # - Each job runs only on main of geek0ps/asplanned, in the protected
 #   `coverage` environment (deployment branches: main only; required reviewers
 #   recommended). Cloud identities trust only that environment's OIDC subject.
-# - No long-lived secrets: OIDC only. Identity IDs are environment variables.
+# - No credentials are stored: OIDC only. The identity IDs are environment
+#   secrets only so that GitHub masks them in the logs; they grant nothing.
 # - A cloud's job runs only when the repository variable COVERAGE_AWS_ENABLED
 #   or COVERAGE_AZURE_ENABLED is "true", so the weekly run is skipped, not
 #   failed, until that cloud is set up (docs/coverage.md).
@@ -65,21 +66,16 @@ jobs:
         with:
           tofu_version: 1.13.11
           tofu_wrapper: false
-      - name: Check the environment variables are set
-        # Only whether each is set: env values are shown in the log, and these
-        # run before the IDs are masked.
+      - name: Check the environment secrets are set
+        # Passes only whether each is set, never the value.
         env:
-          COVERAGE_AWS_ACCOUNT_ID: ${{ vars.COVERAGE_AWS_ACCOUNT_ID != '' && 'set' || '' }}
-          COVERAGE_AWS_READER_ROLE: ${{ vars.COVERAGE_AWS_READER_ROLE != '' && 'set' || '' }}
-          COVERAGE_AWS_APPLY_ROLE: ${{ vars.COVERAGE_AWS_APPLY_ROLE != '' && 'set' || '' }}
-          COVERAGE_AWS_BOUNDARY: ${{ vars.COVERAGE_AWS_BOUNDARY != '' && 'set' || '' }}
+          COVERAGE_AWS_ACCOUNT_ID: ${{ secrets.COVERAGE_AWS_ACCOUNT_ID != '' && 'set' || '' }}
+          COVERAGE_AWS_READER_ROLE: ${{ secrets.COVERAGE_AWS_READER_ROLE != '' && 'set' || '' }}
+          COVERAGE_AWS_APPLY_ROLE: ${{ secrets.COVERAGE_AWS_APPLY_ROLE != '' && 'set' || '' }}
+          COVERAGE_AWS_BOUNDARY: ${{ secrets.COVERAGE_AWS_BOUNDARY != '' && 'set' || '' }}
         run: >-
           tests/coverage/ci-setup.sh require COVERAGE_AWS_ACCOUNT_ID COVERAGE_AWS_READER_ROLE
           COVERAGE_AWS_APPLY_ROLE COVERAGE_AWS_BOUNDARY
-      - name: Mask IDs in the logs
-        env:
-          IDS: ${{ vars.COVERAGE_AWS_ACCOUNT_ID }}
-        run: tests/coverage/ci-setup.sh mask "$IDS"
       - name: Validate inputs
         run: tests/coverage/ci-setup.sh validate "$SCENARIOS"
       - name: Create the tfrun user and block metadata endpoints for it
@@ -89,16 +85,16 @@ jobs:
       # asplanned itself, with its own OIDC token.
       - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
-          role-to-assume: ${{ vars.COVERAGE_AWS_READER_ROLE }}
+          role-to-assume: ${{ secrets.COVERAGE_AWS_READER_ROLE }}
           role-session-name: asplanned-coverage-reader
           role-duration-seconds: 3600
           aws-region: eu-west-1
           mask-aws-account-id: true
       - name: Run AWS scenarios
         env:
-          APPLY_ROLE: ${{ vars.COVERAGE_AWS_APPLY_ROLE }}
-          BOUNDARY: ${{ vars.COVERAGE_AWS_BOUNDARY }}
-          ACCOUNT: ${{ vars.COVERAGE_AWS_ACCOUNT_ID }}
+          APPLY_ROLE: ${{ secrets.COVERAGE_AWS_APPLY_ROLE }}
+          BOUNDARY: ${{ secrets.COVERAGE_AWS_BOUNDARY }}
+          ACCOUNT: ${{ secrets.COVERAGE_AWS_ACCOUNT_ID }}
         run: |
           set -f # SCENARIOS was validated above; split it on spaces, no globbing
           # shellcheck disable=SC2086
@@ -144,25 +140,17 @@ jobs:
         with:
           tofu_version: 1.13.11
           tofu_wrapper: false
-      - name: Check the environment variables are set
-        # Only whether each is set: env values are shown in the log, and these
-        # run before the IDs are masked.
+      - name: Check the environment secrets are set
+        # Passes only whether each is set, never the value.
         env:
-          COVERAGE_AZURE_TENANT_ID: ${{ vars.COVERAGE_AZURE_TENANT_ID != '' && 'set' || '' }}
-          COVERAGE_AZURE_SUBSCRIPTION_ID: ${{ vars.COVERAGE_AZURE_SUBSCRIPTION_ID != '' && 'set' || '' }}
-          COVERAGE_AZURE_READER_CLIENT_ID: ${{ vars.COVERAGE_AZURE_READER_CLIENT_ID != '' && 'set' || '' }}
-          COVERAGE_AZURE_GRANTER_CLIENT_ID: ${{ vars.COVERAGE_AZURE_GRANTER_CLIENT_ID != '' && 'set' || '' }}
-          COVERAGE_AZURE_APPLY_CLIENT_ID: ${{ vars.COVERAGE_AZURE_APPLY_CLIENT_ID != '' && 'set' || '' }}
+          COVERAGE_AZURE_TENANT_ID: ${{ secrets.COVERAGE_AZURE_TENANT_ID != '' && 'set' || '' }}
+          COVERAGE_AZURE_SUBSCRIPTION_ID: ${{ secrets.COVERAGE_AZURE_SUBSCRIPTION_ID != '' && 'set' || '' }}
+          COVERAGE_AZURE_READER_CLIENT_ID: ${{ secrets.COVERAGE_AZURE_READER_CLIENT_ID != '' && 'set' || '' }}
+          COVERAGE_AZURE_GRANTER_CLIENT_ID: ${{ secrets.COVERAGE_AZURE_GRANTER_CLIENT_ID != '' && 'set' || '' }}
+          COVERAGE_AZURE_APPLY_CLIENT_ID: ${{ secrets.COVERAGE_AZURE_APPLY_CLIENT_ID != '' && 'set' || '' }}
         run: >-
           tests/coverage/ci-setup.sh require COVERAGE_AZURE_TENANT_ID COVERAGE_AZURE_SUBSCRIPTION_ID
           COVERAGE_AZURE_READER_CLIENT_ID COVERAGE_AZURE_GRANTER_CLIENT_ID COVERAGE_AZURE_APPLY_CLIENT_ID
-      - name: Mask IDs in the logs
-        env:
-          IDS: >-
-            ${{ vars.COVERAGE_AZURE_TENANT_ID }} ${{ vars.COVERAGE_AZURE_SUBSCRIPTION_ID }}
-            ${{ vars.COVERAGE_AZURE_READER_CLIENT_ID }} ${{ vars.COVERAGE_AZURE_GRANTER_CLIENT_ID }}
-            ${{ vars.COVERAGE_AZURE_APPLY_CLIENT_ID }}
-        run: tests/coverage/ci-setup.sh mask "$IDS"
       - name: Validate inputs
         run: tests/coverage/ci-setup.sh validate "$SCENARIOS"
       - name: Create the tfrun user and block metadata endpoints for it
@@ -177,9 +165,9 @@ jobs:
         env:
           AZURE_CONFIG_DIR: ${{ env.READER_DIR }}
         with:
-          client-id: ${{ vars.COVERAGE_AZURE_READER_CLIENT_ID }}
-          tenant-id: ${{ vars.COVERAGE_AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.COVERAGE_AZURE_SUBSCRIPTION_ID }}
+          client-id: ${{ secrets.COVERAGE_AZURE_READER_CLIENT_ID }}
+          tenant-id: ${{ secrets.COVERAGE_AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.COVERAGE_AZURE_SUBSCRIPTION_ID }}
           audience: api://asplanned-coverage-reader
       # Granter: creates the temporary roles. A different audience from the
       # apply identity's, so a token for one can't be used for the other.
@@ -188,18 +176,18 @@ jobs:
         env:
           AZURE_CONFIG_DIR: ${{ env.GRANTER_DIR }}
         with:
-          client-id: ${{ vars.COVERAGE_AZURE_GRANTER_CLIENT_ID }}
-          tenant-id: ${{ vars.COVERAGE_AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.COVERAGE_AZURE_SUBSCRIPTION_ID }}
+          client-id: ${{ secrets.COVERAGE_AZURE_GRANTER_CLIENT_ID }}
+          tenant-id: ${{ secrets.COVERAGE_AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.COVERAGE_AZURE_SUBSCRIPTION_ID }}
           audience: api://asplanned-coverage-granter
       - name: Share the reader login with tfrun
         run: tests/coverage/ci-setup.sh share "$READER_DIR" /srv/coverage/az-reader
       - name: Run Azure scenarios
         env:
           AZURE_CONFIG_DIR: ${{ env.GRANTER_DIR }}
-          APPLY_CLIENT_ID: ${{ vars.COVERAGE_AZURE_APPLY_CLIENT_ID }}
-          TENANT_ID: ${{ vars.COVERAGE_AZURE_TENANT_ID }}
-          SUBSCRIPTION_ID: ${{ vars.COVERAGE_AZURE_SUBSCRIPTION_ID }}
+          APPLY_CLIENT_ID: ${{ secrets.COVERAGE_AZURE_APPLY_CLIENT_ID }}
+          TENANT_ID: ${{ secrets.COVERAGE_AZURE_TENANT_ID }}
+          SUBSCRIPTION_ID: ${{ secrets.COVERAGE_AZURE_SUBSCRIPTION_ID }}
         run: |
           set -f # SCENARIOS was validated above; split it on spaces, no globbing
           # shellcheck disable=SC2086
