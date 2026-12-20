@@ -444,6 +444,11 @@ func (c ctx) customerKeyGrant(k, a string, acts []string) (Grant, error) {
 	var arn string
 	switch {
 	case strings.HasPrefix(v, "arn:"+c.t.Partition+":kms:") && strings.Contains(v, ":key/"):
+		// Only this account's keys in this region: a key elsewhere could be
+		// one the plan's author controls, and data encrypted under it theirs.
+		if !strings.HasPrefix(v, "arn:"+c.t.Partition+":kms:"+c.t.Region+":"+c.t.Account+":key/") {
+			return Grant{}, fmt.Errorf("%q is %q, a key in another account or region; asplanned only allows customer keys in %s %s", k, v, c.t.Account, c.t.Region)
+		}
 		arn = v
 	case keyID.MatchString(v):
 		arn = fmt.Sprintf("arn:%s:kms:%s:%s:key/%s", c.t.Partition, c.t.Region, c.t.Account, v)
@@ -453,6 +458,12 @@ func (c ctx) customerKeyGrant(k, a string, acts []string) (Grant, error) {
 	svc := keyService(c.rc.Type, acts)
 	if svc == "" {
 		return Grant{}, fmt.Errorf("uses the customer KMS key in %q, and asplanned can't tell which service uses it, so it doesn't grant %s", k, a)
+	}
+	// The session reads these services broadly, and their reads return data
+	// decrypted with the key (Lambda environment variables, for example), so
+	// decrypting through them would expose data outside the plan.
+	if lower := strings.ToLower(a); (lower == "kms:decrypt" || strings.HasPrefix(lower, "kms:reencrypt")) && decryptingReads[svc] {
+		return Grant{}, fmt.Errorf("needs %s through %s with the customer KMS key in %q; asplanned doesn't allow that, because %s reads would return data decrypted with the key for resources outside the plan", a, svc, k, svc)
 	}
 	cond := map[string]map[string][]string{"StringEquals": {"kms:ViaService": {svc + "." + c.t.Region + ".amazonaws.com"}}}
 	if strings.EqualFold(a, "kms:CreateGrant") {
@@ -489,4 +500,12 @@ func keyService(typ string, acts []string) string {
 		}
 	}
 	return ""
+}
+
+// decryptingReads are services whose read actions return data they decrypt
+// with the caller's KMS permissions.
+var decryptingReads = map[string]bool{
+	"lambda": true, "ssm": true, "s3": true, "sqs": true, "sns": true,
+	"secretsmanager": true, "kinesis": true, "dynamodb": true, "logs": true,
+	"states": true, "scheduler": true, "events": true, "appconfig": true,
 }

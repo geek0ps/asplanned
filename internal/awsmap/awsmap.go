@@ -465,20 +465,24 @@ func (e *unknownError) Error() string {
 	return fmt.Sprintf("%q is not known until apply, so asplanned can't scope it; set it to a fixed value, or apply the resources it depends on first", e.key)
 }
 
-// noFallback reports whether a type must stay refused when an exact mapper
-// can't work out its ARN: types that change who has access (IAM, KMS,
-// resource policies, ACLs, permissions) or turn off logging and auditing.
-func noFallback(typ string) bool {
-	if sensitiveType(typ) {
-		return true
-	}
-	for _, w := range []string{"policy", "permission", "acl", "grant", "access", "ownership", "logging"} {
-		if strings.Contains(typ, w) {
-			return true
-		}
-	}
-	return false
+// fallbackTypes may fall back from exact to the generic mapper with --tag
+// when a value isn't known until apply. Only types that can't change who has
+// access, send data elsewhere, or turn off encryption or logging are listed;
+// everything else stays refused.
+var fallbackTypes = map[string]bool{
+	"aws_s3_bucket_versioning":                        true,
+	"aws_s3_bucket_lifecycle_configuration":           true,
+	"aws_s3_bucket_accelerate_configuration":          true,
+	"aws_s3_bucket_request_payment_configuration":     true,
+	"aws_s3_bucket_intelligent_tiering_configuration": true,
+	"aws_cloudwatch_log_stream":                       true,
+	"aws_cloudwatch_log_metric_filter":                true,
+	"aws_cloudwatch_metric_alarm":                     true,
+	"aws_cloudwatch_dashboard":                        true,
+	"aws_dynamodb_table_item":                         true,
 }
+
+func noFallback(typ string) bool { return !fallbackTypes[typ] }
 
 // idAttrs says which attribute holds the id of types whose id is their name.
 var idAttrs = map[string]string{

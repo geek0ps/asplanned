@@ -51,10 +51,25 @@ func TestCustomerKeyGrant(t *testing.T) {
 }
 
 func TestCustomerKeyRefused(t *testing.T) {
-	for k, want := range map[string]string{"unknown": "isn't known until apply", "alias/app": "alias"} {
+	for k, want := range map[string]string{"unknown": "isn't known until apply", "alias/app": "alias",
+		"arn:aws:kms:eu-west-1:999988887777:key/1234abcd-12ab-34cd-56ef-1234567890ab": "another account",
+		"arn:aws:kms:us-east-1:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab": "another account or region"} {
 		r := Map(parse(t, ebsPlan(k)), target)
 		if len(r.Problems) == 0 || !strings.Contains(r.Problems[0].Reason, want) {
 			t.Errorf("%s: %v", k, r.Problems)
+		}
+	}
+}
+
+// Decrypting through a service whose reads return decrypted data is refused.
+func TestCustomerKeyNoDecryptViaLambda(t *testing.T) {
+	r := Map(parse(t, `{"format_version":"1.2","resource_changes":[{"address":"aws_lambda_event_source_mapping.m","mode":"managed","type":"aws_lambda_event_source_mapping","name":"m",
+		"provider_name":"registry.terraform.io/hashicorp/aws","change":{"actions":["create"],"after":{"function_name":"f","event_source_arn":"arn:aws:sqs:eu-west-1:111122223333:q","kms_key_arn":"arn:aws:kms:eu-west-1:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab"},"after_unknown":{"uuid":true}}}]}`), target)
+	for _, g := range r.Grants {
+		for _, a := range g.Actions {
+			if strings.EqualFold(a, "kms:Decrypt") {
+				t.Errorf("granted %s: %+v", a, g)
+			}
 		}
 	}
 }

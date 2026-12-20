@@ -19,14 +19,23 @@ type Deriver func(target ResourceChange, attr string) (string, bool)
 // (module.m.x) and for_each values. An expression can name several things,
 // for example cond ? aws_iam_role.a.arn : aws_iam_role.b.arn; which one is
 // used isn't known until apply, so if they give different values Resolve
-// gives up rather than guess. Whatever it returns comes from a resource in
-// the plan, so a wrong pick can only leave out access the apply needs, never
-// grant access to something the plan doesn't touch.
+// gives up rather than guess.
+//
+// Expressions can transform what they reference (trimsuffix, replace,
+// templates), and Resolve can't evaluate them. So it only ever returns an
+// attribute of a resource the plan creates, never a constant or a value of
+// an existing resource: then a transformed value can only name something
+// other than what Resolve returned, and the apply fails with AccessDenied
+// instead of reaching a resource outside the plan.
 func (p *Plan) Resolve(rc ResourceChange, op Op, key string, derive Deriver) (string, bool) {
 	if v, ok := rc.Value(op, key); ok {
 		return v, true
 	}
 	if op == OpDelete || p.Configuration == nil {
+		return "", false
+	}
+	// A known value (even "") is the value; only follow unknown ones.
+	if u, _ := rc.Change.AfterUnknown[key].(bool); !u {
 		return "", false
 	}
 	cr := p.configResource(rc)
@@ -97,10 +106,6 @@ func (r *resolver) expr(scope string, raw json.RawMessage, depth int) {
 	if json.Unmarshal(raw, &e) != nil {
 		return
 	}
-	if s, ok := e.ConstantValue.(string); ok && len(e.References) == 0 {
-		r.add(s)
-		return
-	}
 	for _, ref := range e.References {
 		r.ref(scope, ref, depth)
 	}
@@ -125,7 +130,7 @@ func (r *resolver) ref(scope, ref string, depth int) {
 			return
 		}
 		for _, other := range r.p.ResourceChanges {
-			if other.IsManaged() && other.ModuleAddress == scope && other.Type+"."+other.Name == rr.addr && indexMatches(other.Index, rr) {
+			if other.IsManaged() && creates(other) && other.ModuleAddress == scope && other.Type+"."+other.Name == rr.addr && indexMatches(other.Index, rr) {
 				if v, ok := r.derive(other, rr.attr); ok {
 					r.add(v)
 				}
@@ -386,6 +391,17 @@ func indexMatches(index any, r resourceRef) bool {
 		return strconv.FormatFloat(v, 'f', -1, 64) == r.index
 	case string:
 		return v == r.index
+	}
+	return false
+}
+
+// creates reports whether the plan creates the resource (including a
+// replacement).
+func creates(rc ResourceChange) bool {
+	for _, op := range rc.Change.Ops() {
+		if op == OpCreate {
+			return true
+		}
 	}
 	return false
 }

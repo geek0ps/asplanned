@@ -83,3 +83,27 @@ func TestReplaceTierIsTheLooser(t *testing.T) {
 		t.Errorf("tier: %v", r.Tiers)
 	}
 }
+
+// Types the review found falling back through the old keyword list stay
+// refused with --tag.
+func TestFallbackAllowListOnly(t *testing.T) {
+	tagged := target
+	tagged.Tag = Tag{"team", "a"}
+	for typ, key := range map[string]string{
+		"aws_lambda_function_url":                            "function_name",
+		"aws_sns_topic_subscription":                         "topic_arn",
+		"aws_cloudwatch_log_subscription_filter":             "log_group_name",
+		"aws_s3_bucket_replication_configuration":            "bucket",
+		"aws_s3_bucket_notification":                         "bucket",
+		"aws_s3_bucket_server_side_encryption_configuration": "bucket",
+		"aws_s3_bucket_object_lock_configuration":            "bucket",
+	} {
+		if _, exact := mappers[typ]; !exact {
+			continue
+		}
+		r := Map(localPlan(t, typ, key, `["create"]`), tagged)
+		if len(r.Problems) == 0 {
+			t.Errorf("%s fell back: %v", typ, r.Notes)
+		}
+	}
+}

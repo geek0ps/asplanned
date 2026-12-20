@@ -321,7 +321,8 @@
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/*,arn:aws:ec2:eu-west-1:111122223333:security-group/*
+  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/* if {"StringEquals":{"ec2:CreateAction":["AuthorizeSecurityGroupIngress","AuthorizeSecurityGroupEgress"]}}
+  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:security-group/*
   allow ec2:CreateVPC on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
   allow ec2:DeleteInternetGateway on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/*
   allow ec2:DeleteNetworkAclEntry on arn:aws:ec2:eu-west-1:111122223333:network-acl/*
@@ -366,7 +367,6 @@
   allow ec2:ModifySubnetAttribute on arn:aws:ec2:eu-west-1:111122223333:subnet/*
   allow ec2:ModifyVpcAttribute on arn:aws:ec2:eu-west-1:111122223333:vpc/*
   allow ec2:ModifyVpcTenancy on arn:aws:ec2:eu-west-1:111122223333:vpc/*
-  allow ec2:ReplaceNetworkAclAssociation on arn:aws:ec2:eu-west-1:111122223333:network-acl/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*
   allow ec2:ReplaceNetworkAclEntry on arn:aws:ec2:eu-west-1:111122223333:network-acl/*
   allow ec2:ReplaceRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*
   allow ec2:ReplaceRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*

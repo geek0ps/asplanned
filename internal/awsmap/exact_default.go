@@ -31,7 +31,6 @@ var adoptedDefaults = map[string]adopted{
 		related: map[string][]string{
 			"ec2:AuthorizeSecurityGroupIngress": {"ec2:security-group-rule"},
 			"ec2:AuthorizeSecurityGroupEgress":  {"ec2:security-group-rule"},
-			"ec2:CreateTags":                    {"ec2:security-group-rule"},
 		},
 	},
 	"aws_default_route_table": {
@@ -49,9 +48,6 @@ var adoptedDefaults = map[string]adopted{
 		idKeys: []string{"default_network_acl_id", "id"},
 		writes: []string{"ec2:CreateNetworkAclEntry", "ec2:ReplaceNetworkAclEntry", "ec2:DeleteNetworkAclEntry", "ec2:ReplaceNetworkAclAssociation", "ec2:CreateTags", "ec2:DeleteTags"},
 		reads:  []string{"ec2:DescribeNetworkAcls", "ec2:DescribeSubnets"},
-		related: map[string][]string{
-			"ec2:ReplaceNetworkAclAssociation": {"ec2:subnet"},
-		},
 	},
 }
 
@@ -96,6 +92,17 @@ func (c ctx) adoptedDefault() (gs []Grant, reads []string, tier Tier, handled bo
 		tier = TierActions
 	}
 	for _, w := range a.writes {
+		if w == "ec2:ReplaceNetworkAclAssociation" {
+			// Only the subnets the plan lists, by exact ARN.
+			g, ok, err := c.subnetAssociation(ownRes)
+			if err != nil {
+				return nil, nil, "", true, err
+			}
+			if ok {
+				gs = append(gs, g)
+			}
+			continue
+		}
 		rs := []string{ownRes}
 		for _, typ := range a.related[w] {
 			if r, ok := sar.Resources[typ]; ok && len(r.ARNs) > 0 {
@@ -104,5 +111,34 @@ func (c ctx) adoptedDefault() (gs []Grant, reads []string, tier Tier, handled bo
 		}
 		gs = append(gs, Grant{Actions: []string{w}, Resources: rs})
 	}
+	if c.rc.Type == "aws_default_security_group" {
+		// New rules are tagged as they are authorized; CreateTags on a rule
+		// by itself doesn't check its group, so it is only allowed then.
+		if r, ok := sar.Resources["ec2:security-group-rule"]; ok && len(r.ARNs) > 0 {
+			gs = append(gs, Grant{Actions: []string{"ec2:CreateTags"}, Resources: []string{pattern(r.ARNs[0], c.t)},
+				Condition: map[string]map[string][]string{"StringEquals": {"ec2:CreateAction": {"AuthorizeSecurityGroupIngress", "AuthorizeSecurityGroupEgress"}}}})
+		}
+	}
 	return gs, a.reads, tier, true, nil
+}
+
+// subnetAssociation allows moving the subnets in subnet_ids to the default
+// network ACL, and no others.
+func (c ctx) subnetAssociation(acl string) (Grant, bool, error) {
+	if c.rc.Change.AfterUnknown["subnet_ids"] == true {
+		return Grant{}, false, fmt.Errorf("%q is not known until apply, so asplanned can't tell which subnets it moves to the default network ACL", "subnet_ids")
+	}
+	ids, _ := c.rc.Change.After["subnet_ids"].([]any)
+	if len(ids) == 0 {
+		return Grant{}, false, nil
+	}
+	rs := []string{acl}
+	for _, x := range ids {
+		id, _ := x.(string)
+		if !idValue.MatchString(id) {
+			return Grant{}, false, fmt.Errorf("subnet_ids has %q, which isn't a subnet ID", id)
+		}
+		rs = append(rs, fmt.Sprintf("arn:%s:ec2:%s:%s:subnet/%s", c.t.Partition, c.t.Region, c.t.Account, id))
+	}
+	return Grant{Actions: []string{"ec2:ReplaceNetworkAclAssociation"}, Resources: rs}, true, nil
 }

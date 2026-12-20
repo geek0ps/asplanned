@@ -109,3 +109,22 @@ func TestSecurityGroupRulesExclusive(t *testing.T) {
 		t.Errorf("destroy only removes it from state: %+v %v", r.Grants, r.Problems)
 	}
 }
+
+func TestAdoptedDefaultsNoUnconditionedRuleTagging(t *testing.T) {
+	r := Map(parse(t, `{"format_version":"1.2","resource_changes":[{"address":"aws_default_security_group.d","mode":"managed","type":"aws_default_security_group","name":"d",
+		"provider_name":"registry.terraform.io/hashicorp/aws","change":{"actions":["update"],"before":{"id":"sg-0123abcd","tags_all":{}},"after":{"id":"sg-0123abcd","tags_all":{}}}}]}`), target)
+	for _, g := range r.Grants {
+		for _, res := range g.Resources {
+			if strings.Contains(res, "security-group-rule/") && g.Actions[0] == "ec2:CreateTags" && g.Condition == nil {
+				t.Errorf("CreateTags on rules without a condition: %+v", g)
+			}
+		}
+	}
+	r = Map(parse(t, `{"format_version":"1.2","resource_changes":[{"address":"aws_default_network_acl.d","mode":"managed","type":"aws_default_network_acl","name":"d",
+		"provider_name":"registry.terraform.io/hashicorp/aws","change":{"actions":["update"],"before":{"id":"acl-0123abcd"},"after":{"default_network_acl_id":"acl-0123abcd","subnet_ids":["subnet-0aaa1111"]}}}]}`), target)
+	for _, g := range r.Grants {
+		if g.Actions[0] == "ec2:ReplaceNetworkAclAssociation" && !slices.Equal(g.Resources, []string{"arn:aws:ec2:eu-west-1:111122223333:network-acl/acl-0123abcd", "arn:aws:ec2:eu-west-1:111122223333:subnet/subnet-0aaa1111"}) {
+			t.Errorf("association on %v", g.Resources)
+		}
+	}
+}

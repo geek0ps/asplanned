@@ -122,18 +122,46 @@ func TestResolveEachValueThroughModules(t *testing.T) {
 	}
 }
 
-// A module input set to a constant resolves to the constant.
-func TestResolveModuleVariableConstant(t *testing.T) {
+// The reviewer's exploit: role = trimsuffix("${var.role}${random_pet.p.id}",
+// random_pet.p.id), with the parent passing role = "admin-role". The plan shows
+// role as unknown; Resolve must not return the constant, since the expression
+// can turn into it at apply.
+func TestResolveNeverReturnsConstants(t *testing.T) {
 	p := mustParse(t, `{"format_version":"1.2",
  "resource_changes":[
-  {"address":"module.m.aws_sqs_queue_policy.p","module_address":"module.m","mode":"managed","type":"aws_sqs_queue_policy","name":"p",
-   "change":{"actions":["create"],"after":{},"after_unknown":{"queue_url":true}}}
+  {"address":"module.m.aws_iam_role_policy.p","module_address":"module.m","mode":"managed","type":"aws_iam_role_policy","name":"p",
+   "change":{"actions":["create"],"after":{},"after_unknown":{"role":true}}},
+  {"address":"module.m.random_pet.p","module_address":"module.m","mode":"managed","type":"random_pet","name":"p","change":{"actions":["create"],"after":{},"after_unknown":{"id":true}}}
  ],
- "configuration":{"root_module":{"module_calls":{"m":{"expressions":{"url":{"constant_value":"https://sqs.eu-west-1.amazonaws.com/111122223333/q"}},"module":{
-  "resources":[{"address":"aws_sqs_queue_policy.p","expressions":{"queue_url":{"references":["var.url"]}}}]}}}}}}`)
-	v, ok := p.Resolve(byAddr(t, p, "module.m.aws_sqs_queue_policy.p"), OpCreate, "queue_url", ids)
-	if !ok || v != "https://sqs.eu-west-1.amazonaws.com/111122223333/q" {
-		t.Errorf("got %q %v", v, ok)
+ "configuration":{"root_module":{"module_calls":{"m":{"expressions":{"role":{"constant_value":"admin-role"}},"module":{
+  "resources":[{"address":"aws_iam_role_policy.p","expressions":{"role":{"references":["var.role","random_pet.p.id","random_pet.p"]}}}]}}}}}}`)
+	if v, ok := p.Resolve(byAddr(t, p, "module.m.aws_iam_role_policy.p"), OpCreate, "role", ids); ok {
+		t.Errorf("resolved to %q", v)
+	}
+}
+
+// Nor a value of a resource that already exists (a no-op in the plan).
+func TestResolveIgnoresExistingResources(t *testing.T) {
+	p := mustParse(t, `{"format_version":"1.2",
+ "resource_changes":[
+  {"address":"aws_iam_role.admin","mode":"managed","type":"aws_iam_role","name":"admin","change":{"actions":["no-op"],"before":{"name":"admin-role"},"after":{"name":"admin-role"}}},
+  {"address":"aws_iam_role_policy.p","mode":"managed","type":"aws_iam_role_policy","name":"p","change":{"actions":["create"],"after":{},"after_unknown":{"role":true}}}
+ ],
+ "configuration":{"root_module":{"resources":[
+  {"address":"aws_iam_role_policy.p","expressions":{"role":{"references":["aws_iam_role.admin.name","aws_iam_role.admin","random_pet.p.id","random_pet.p"]}}}]}}}`)
+	if v, ok := p.Resolve(byAddr(t, p, "aws_iam_role_policy.p"), OpCreate, "role", func(m ResourceChange, a string) (string, bool) { return m.Value(OpCreate, a) }); ok {
+		t.Errorf("resolved to %q", v)
+	}
+}
+
+// A value the plan knows, even "", isn't replaced by following references.
+func TestResolveKeepsKnownEmpty(t *testing.T) {
+	p := parse(t)
+	rc := p.ResourceChanges[1]
+	rc.Change.After = map[string]any{"bucket": ""}
+	rc.Change.AfterUnknown = map[string]any{}
+	if v, ok := p.Resolve(rc, OpCreate, "bucket", ids); ok {
+		t.Errorf("resolved known \"\" to %q", v)
 	}
 }
 
