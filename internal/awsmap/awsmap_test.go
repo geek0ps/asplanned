@@ -126,13 +126,19 @@ func TestActionsOnlyTier(t *testing.T) {
 	if len(r.Problems) != 0 {
 		t.Fatalf("problems: %v", r.Problems)
 	}
-	if r.Tiers["aws_eks_cluster.c"] != TierActions {
+	// pike's actions for an EKS cluster all act on the cluster, whose ARN the
+	// generic mapper builds from its name, so the cluster is exact.
+	if r.Tiers["aws_eks_cluster.c"] != TierExact {
 		t.Errorf("tier: %v", r.Tiers)
 	}
 	var writes []string
 	for _, g := range r.Grants {
-		if len(g.Resources) != 1 || g.Resources[0] != "*" {
-			t.Errorf("actions-only grant should be on *: %+v", g)
+		// The generic mapper narrows what it can to the cluster's ARN; the
+		// rest stays on any resource.
+		for _, r := range g.Resources {
+			if r != "*" && r != "arn:aws:eks:eu-west-1:111122223333:cluster/demo" {
+				t.Errorf("grant should be on * or the cluster: %+v", g)
+			}
 		}
 		writes = append(writes, g.Actions...)
 	}

@@ -177,19 +177,25 @@ func Map(p *tfplan.Plan, t Target) Result {
 						writes = append(writes, a)
 					}
 				}
+				var wg []Grant
 				if len(writes) > 0 && t.Tag.set() {
 					if err := checkTag(rc, op, t.Tag); err != nil {
 						res.Problems = append(res.Problems, Problem{rc.Address, err.Error()})
 						break
 					}
 					gs, notes := tagGrants(writes, t)
-					res.Grants = append(res.Grants, gs...)
+					wg = gs
 					for _, n := range notes {
 						res.Notes = append(res.Notes, Problem{rc.Address, n})
 					}
 				} else if len(writes) > 0 {
-					res.Grants = append(res.Grants, Grant{Actions: writes, Resources: []string{"*"}})
+					wg = []Grant{{Actions: writes, Resources: []string{"*"}}}
 				}
+				allExact := false
+				if genericNarrowing {
+					wg, allExact = ctx{p, rc, op, t}.narrow(wg, writes)
+				}
+				res.Grants = append(res.Grants, wg...)
 				if passRole && op != tfplan.OpDelete {
 					roles := ctx{p, rc, op, t}.roleARNs()
 					if len(roles) == 0 {
@@ -198,9 +204,16 @@ func Map(p *tfplan.Plan, t Target) Result {
 						res.Grants = append(res.Grants, Grant{Actions: []string{"iam:PassRole"}, Resources: roles})
 					}
 				}
-				res.Tiers[rc.Address] = TierActions
+				tier := TierActions
 				if t.Tag.set() {
-					res.Tiers[rc.Address] = TierTagged
+					tier = TierTagged
+				}
+				if allExact {
+					tier = TierExact
+				}
+				// A replacement is exact only if both of its operations are.
+				if prev, seen := res.Tiers[rc.Address]; !seen || prev == TierExact {
+					res.Tiers[rc.Address] = tier
 				}
 				continue
 			}
@@ -425,6 +438,7 @@ func (c ctx) derive(m tfplan.ResourceChange, attr string) (string, bool) {
 		if b, ok := arnBuilders[m.Type]; ok {
 			return b(m, c.t)
 		}
+		return genericARN(m, c.t)
 	}
 	return "", false
 }

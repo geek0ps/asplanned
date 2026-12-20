@@ -38,7 +38,8 @@
   allow events:DescribeEventBus,events:ListTagsForResource,kms:DescribeKey on *
   allow events:PutRule,events:TagResource on arn:aws:events:eu-west-1:111122223333:rule/asplanned-coverage-ci-fixt00-eventbridge-bus/orders-rule
   allow events:PutTargets on arn:aws:events:eu-west-1:111122223333:rule/asplanned-coverage-ci-fixt00-eventbridge-bus/orders-rule
-  allow logs:DeleteDeliverySource,logs:PutDeliverySource on *
+  allow logs:DeleteDeliverySource on arn:aws:logs:eu-west-1:111122223333:delivery-destination:*,arn:aws:logs:eu-west-1:111122223333:delivery-source:asplanned-coverage-ci-fixt00-eventbridge-bus
+  allow logs:PutDeliverySource on arn:aws:logs:eu-west-1:111122223333:delivery-source:asplanned-coverage-ci-fixt00-eventbridge-bus
   allow sqs:CreateQueue,sqs:SetQueueAttributes,sqs:TagQueue on arn:aws:sqs:eu-west-1:111122223333:asplanned-coverage-ci-fixt00-eventbridge-evt
 == eventbridge (tag)
   exact         aws_sqs_queue.target
@@ -51,7 +52,7 @@
   allow events:PutRule,events:TagResource on arn:aws:events:eu-west-1:111122223333:rule/asplanned-coverage-ci-fixt00-eventbridge-bus/orders-rule
   allow events:PutTargets on arn:aws:events:eu-west-1:111122223333:rule/asplanned-coverage-ci-fixt00-eventbridge-bus/orders-rule
   allow logs:DeleteDeliverySource on arn:aws:logs:eu-west-1:111122223333:delivery-destination:* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow logs:PutDeliverySource on arn:aws:logs:eu-west-1:111122223333:delivery-source:* if {"StringEquals":{"aws:RequestTag/asplanned-coverage-run":["fixt00"]}}
+  allow logs:PutDeliverySource on arn:aws:logs:eu-west-1:111122223333:delivery-source:asplanned-coverage-ci-fixt00-eventbridge-bus if {"StringEquals":{"aws:RequestTag/asplanned-coverage-run":["fixt00"]}}
   allow sqs:CreateQueue,sqs:SetQueueAttributes,sqs:TagQueue on arn:aws:sqs:eu-west-1:111122223333:asplanned-coverage-ci-fixt00-eventbridge-evt
 == iam (no tag)
   exact         module.policy.aws_iam_policy.policy[0]
@@ -119,10 +120,28 @@
   actions-only  module.sg.aws_vpc_security_group_egress_rule.this["all"]
   actions-only  module.sg.aws_vpc_security_group_ingress_rule.this["https"]
   REFUSED       module.sg.aws_vpc_security_group_rules_exclusive.this[0]: resource type aws_vpc_security_group_rules_exclusive is not supported yet
-  allow ec2:AuthorizeSecurityGroupEgress,ec2:AuthorizeSecurityGroupIngress,ec2:CreateSecurityGroup,ec2:CreateTags,ec2:DeleteSecurityGroup,ec2:DeleteTags,ec2:RevokeSecurityGroupEgress,ec2:RevokeSecurityGroupIngress on *
-  allow ec2:AuthorizeSecurityGroupEgress,ec2:CreateTags,ec2:DeleteTags,ec2:RevokeSecurityGroupEgress on *
-  allow ec2:AuthorizeSecurityGroupIngress,ec2:CreateTags,ec2:DeleteTags,ec2:RevokeSecurityGroupIngress on *
-  allow ec2:CreateTags,ec2:CreateVPC,ec2:DeleteTags,ec2:DeleteVPC,ec2:ModifyVpcAttribute,ec2:ModifyVpcTenancy on *
+  allow ec2:AuthorizeSecurityGroupEgress on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/*,arn:aws:ec2:eu-west-1:111122223333:security-group/*
+  allow ec2:AuthorizeSecurityGroupEgress on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/*,arn:aws:ec2:eu-west-1:111122223333:security-group/*
+  allow ec2:AuthorizeSecurityGroupIngress on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/*,arn:aws:ec2:eu-west-1:111122223333:security-group/*
+  allow ec2:AuthorizeSecurityGroupIngress on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/*,arn:aws:ec2:eu-west-1:111122223333:security-group/*
+  allow ec2:CreateSecurityGroup on arn:aws:ec2:eu-west-1:111122223333:security-group/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/*,arn:aws:ec2:eu-west-1:111122223333:security-group/*
+  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/*,arn:aws:ec2:eu-west-1:111122223333:security-group/*
+  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/*,arn:aws:ec2:eu-west-1:111122223333:security-group/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:CreateVPC on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:DeleteSecurityGroup on arn:aws:ec2:eu-west-1:111122223333:security-group/*
+  allow ec2:DeleteTags on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/*,arn:aws:ec2:eu-west-1:111122223333:security-group/*
+  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/*,arn:aws:ec2:eu-west-1:111122223333:security-group/*
+  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/*,arn:aws:ec2:eu-west-1:111122223333:security-group/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:DeleteVPC on arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:ModifyVpcAttribute on arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:ModifyVpcTenancy on arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:RevokeSecurityGroupEgress on arn:aws:ec2:eu-west-1:111122223333:security-group/*
+  allow ec2:RevokeSecurityGroupEgress on arn:aws:ec2:eu-west-1:111122223333:security-group/*
+  allow ec2:RevokeSecurityGroupIngress on arn:aws:ec2:eu-west-1:111122223333:security-group/*
+  allow ec2:RevokeSecurityGroupIngress on arn:aws:ec2:eu-west-1:111122223333:security-group/*
 == security-group (tag)
   tagged        aws_vpc.this
   tagged        module.sg.aws_security_group.this[0]
@@ -256,23 +275,93 @@
   actions-only  module.vpc.aws_subnet.public[0]
   actions-only  module.vpc.aws_subnet.public[1]
   actions-only  module.vpc.aws_vpc.this[0]
-  allow ec2:AssociateRouteTable,ec2:DisassociateRouteTable,ec2:ReplaceRouteTableAssociation on *
-  allow ec2:AssociateRouteTable,ec2:DisassociateRouteTable,ec2:ReplaceRouteTableAssociation on *
-  allow ec2:AssociateRouteTable,ec2:DisassociateRouteTable,ec2:ReplaceRouteTableAssociation on *
-  allow ec2:AssociateRouteTable,ec2:DisassociateRouteTable,ec2:ReplaceRouteTableAssociation on *
-  allow ec2:AssociateSubnetCidrBlock,ec2:CreateSubnet,ec2:CreateTags,ec2:DeleteSubnet,ec2:DeleteTags,ec2:DisassociateSubnetCidrBlock,ec2:ModifySubnetAttribute on *
-  allow ec2:AssociateSubnetCidrBlock,ec2:CreateSubnet,ec2:CreateTags,ec2:DeleteSubnet,ec2:DeleteTags,ec2:DisassociateSubnetCidrBlock,ec2:ModifySubnetAttribute on *
-  allow ec2:AssociateSubnetCidrBlock,ec2:CreateSubnet,ec2:CreateTags,ec2:DeleteSubnet,ec2:DeleteTags,ec2:DisassociateSubnetCidrBlock,ec2:ModifySubnetAttribute on *
-  allow ec2:AssociateSubnetCidrBlock,ec2:CreateSubnet,ec2:CreateTags,ec2:DeleteSubnet,ec2:DeleteTags,ec2:DisassociateSubnetCidrBlock,ec2:ModifySubnetAttribute on *
-  allow ec2:AttachInternetGateway,ec2:CreateInternetGateway,ec2:CreateTags,ec2:DeleteInternetGateway,ec2:DeleteTags on *
-  allow ec2:AuthorizeSecurityGroupEgress,ec2:AuthorizeSecurityGroupIngress,ec2:CreateTags,ec2:DeleteTags,ec2:RevokeSecurityGroupEgress,ec2:RevokeSecurityGroupIngress on *
-  allow ec2:CreateNetworkAclEntry,ec2:CreateTags,ec2:DeleteNetworkAclEntry,ec2:DeleteTags on *
-  allow ec2:CreateRoute,ec2:CreateRouteTable,ec2:CreateTags,ec2:DeleteRoute,ec2:DeleteRouteTable,ec2:DeleteTags,ec2:ReplaceRoute on *
-  allow ec2:CreateRoute,ec2:CreateRouteTable,ec2:CreateTags,ec2:DeleteRoute,ec2:DeleteRouteTable,ec2:DeleteTags,ec2:ReplaceRoute on *
-  allow ec2:CreateRoute,ec2:CreateRouteTable,ec2:CreateTags,ec2:DeleteRoute,ec2:DeleteRouteTable,ec2:DeleteTags,ec2:ReplaceRoute on *
-  allow ec2:CreateRoute,ec2:DeleteRoute,ec2:ReplaceRoute on *
-  allow ec2:CreateTags,ec2:CreateVPC,ec2:DeleteTags,ec2:DeleteVPC,ec2:ModifyVpcAttribute,ec2:ModifyVpcTenancy on *
-  allow ec2:CreateTags,ec2:DeleteTags on *
+  allow ec2:AssociateRouteTable on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/*,arn:aws:ec2:eu-west-1:111122223333:ipv4pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpn-gateway/*
+  allow ec2:AssociateRouteTable on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/*,arn:aws:ec2:eu-west-1:111122223333:ipv4pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpn-gateway/*
+  allow ec2:AssociateRouteTable on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/*,arn:aws:ec2:eu-west-1:111122223333:ipv4pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpn-gateway/*
+  allow ec2:AssociateRouteTable on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/*,arn:aws:ec2:eu-west-1:111122223333:ipv4pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpn-gateway/*
+  allow ec2:AssociateSubnetCidrBlock on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*
+  allow ec2:AssociateSubnetCidrBlock on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*
+  allow ec2:AssociateSubnetCidrBlock on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*
+  allow ec2:AssociateSubnetCidrBlock on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*
+  allow ec2:AttachInternetGateway on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:AuthorizeSecurityGroupEgress on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/*,arn:aws:ec2:eu-west-1:111122223333:security-group/*
+  allow ec2:AuthorizeSecurityGroupIngress on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/*,arn:aws:ec2:eu-west-1:111122223333:security-group/*
+  allow ec2:CreateInternetGateway on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/*
+  allow ec2:CreateNetworkAclEntry on arn:aws:ec2:eu-west-1:111122223333:network-acl/*
+  allow ec2:CreateRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*
+  allow ec2:CreateRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*
+  allow ec2:CreateRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*
+  allow ec2:CreateRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*
+  allow ec2:CreateRouteTable on arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:CreateRouteTable on arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:CreateRouteTable on arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:CreateSubnet on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:CreateSubnet on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:CreateSubnet on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:CreateSubnet on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:CreateTags on *
+  allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:network-acl/*
+  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/*,arn:aws:ec2:eu-west-1:111122223333:security-group/*
+  allow ec2:CreateVPC on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:DeleteInternetGateway on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/*
+  allow ec2:DeleteNetworkAclEntry on arn:aws:ec2:eu-west-1:111122223333:network-acl/*
+  allow ec2:DeleteRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*
+  allow ec2:DeleteRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*
+  allow ec2:DeleteRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*
+  allow ec2:DeleteRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*
+  allow ec2:DeleteRouteTable on arn:aws:ec2:eu-west-1:111122223333:route-table/*
+  allow ec2:DeleteRouteTable on arn:aws:ec2:eu-west-1:111122223333:route-table/*
+  allow ec2:DeleteRouteTable on arn:aws:ec2:eu-west-1:111122223333:route-table/*
+  allow ec2:DeleteSubnet on arn:aws:ec2:eu-west-1:111122223333:subnet/*
+  allow ec2:DeleteSubnet on arn:aws:ec2:eu-west-1:111122223333:subnet/*
+  allow ec2:DeleteSubnet on arn:aws:ec2:eu-west-1:111122223333:subnet/*
+  allow ec2:DeleteSubnet on arn:aws:ec2:eu-west-1:111122223333:subnet/*
+  allow ec2:DeleteTags on *
+  allow ec2:DeleteTags on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:DeleteTags on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:DeleteTags on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:DeleteTags on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:DeleteTags on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:network-acl/*
+  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/*,arn:aws:ec2:eu-west-1:111122223333:security-group/*
+  allow ec2:DeleteVPC on arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:DisassociateRouteTable on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/*,arn:aws:ec2:eu-west-1:111122223333:ipv4pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpn-gateway/*
+  allow ec2:DisassociateRouteTable on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/*,arn:aws:ec2:eu-west-1:111122223333:ipv4pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpn-gateway/*
+  allow ec2:DisassociateRouteTable on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/*,arn:aws:ec2:eu-west-1:111122223333:ipv4pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpn-gateway/*
+  allow ec2:DisassociateRouteTable on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/*,arn:aws:ec2:eu-west-1:111122223333:ipv4pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpn-gateway/*
+  allow ec2:DisassociateSubnetCidrBlock on arn:aws:ec2:eu-west-1:111122223333:subnet/*
+  allow ec2:DisassociateSubnetCidrBlock on arn:aws:ec2:eu-west-1:111122223333:subnet/*
+  allow ec2:DisassociateSubnetCidrBlock on arn:aws:ec2:eu-west-1:111122223333:subnet/*
+  allow ec2:DisassociateSubnetCidrBlock on arn:aws:ec2:eu-west-1:111122223333:subnet/*
+  allow ec2:ModifySubnetAttribute on arn:aws:ec2:eu-west-1:111122223333:subnet/*
+  allow ec2:ModifySubnetAttribute on arn:aws:ec2:eu-west-1:111122223333:subnet/*
+  allow ec2:ModifySubnetAttribute on arn:aws:ec2:eu-west-1:111122223333:subnet/*
+  allow ec2:ModifySubnetAttribute on arn:aws:ec2:eu-west-1:111122223333:subnet/*
+  allow ec2:ModifyVpcAttribute on arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:ModifyVpcTenancy on arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:ReplaceRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*
+  allow ec2:ReplaceRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*
+  allow ec2:ReplaceRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*
+  allow ec2:ReplaceRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*
+  allow ec2:ReplaceRouteTableAssociation on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/*,arn:aws:ec2:eu-west-1:111122223333:ipv4pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpn-gateway/*
+  allow ec2:ReplaceRouteTableAssociation on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/*,arn:aws:ec2:eu-west-1:111122223333:ipv4pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpn-gateway/*
+  allow ec2:ReplaceRouteTableAssociation on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/*,arn:aws:ec2:eu-west-1:111122223333:ipv4pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpn-gateway/*
+  allow ec2:ReplaceRouteTableAssociation on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/*,arn:aws:ec2:eu-west-1:111122223333:ipv4pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpn-gateway/*
+  allow ec2:RevokeSecurityGroupEgress on arn:aws:ec2:eu-west-1:111122223333:security-group/*
+  allow ec2:RevokeSecurityGroupIngress on arn:aws:ec2:eu-west-1:111122223333:security-group/*
 == vpc (tag)
   tagged        module.vpc.aws_default_network_acl.this[0]
   tagged        module.vpc.aws_default_route_table.default[0]
