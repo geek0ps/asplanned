@@ -345,14 +345,3 @@ func TestEmptyOptionalRoleIsNotPassed(t *testing.T) {
 	}
 }
 
-func TestCustomerKMSKeyFailsClosed(t *testing.T) {
-	p := parse(t, `{"format_version":"1.2","resource_changes":[{"address":"aws_ebs_volume.v","mode":"managed","type":"aws_ebs_volume","provider_name":"registry.terraform.io/hashicorp/aws","change":{"actions":["create"],"after":{"availability_zone":"eu-west-1a","size":1,"encrypted":true,"kms_key_id":"arn:aws:kms:eu-west-1:111122223333:key/abc"}}}]}`)
-	r := Map(p, target)
-	found := false
-	for _, pr := range r.Problems {
-		found = found || strings.Contains(pr.Reason, "customer KMS key")
-	}
-	if !found {
-		t.Errorf("want a customer KMS key refusal, got problems=%v notes=%v", r.Problems, r.Notes)
-	}
-}

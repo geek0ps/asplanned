@@ -3,6 +3,7 @@ package awsmap
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -422,4 +423,70 @@ func kmsIfSet(key, service string) func(ctx) ([]Grant, error) {
 			Condition: map[string]map[string][]string{"StringEquals": {"kms:ViaService": {service + "." + c.t.Region + ".amazonaws.com"}}},
 		}, {Actions: []string{"kms:DescribeKey"}, Resources: []string{k}}}, nil
 	}
+}
+
+var keyID = regexp.MustCompile(`^(mrk-)?[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$|^mrk-[0-9a-f]{32}$`)
+
+// customerKeyGrant allows KMS action a on the existing customer managed key
+// in attribute k, only when the resource's service calls KMS for this
+// session (kms:ViaService), so the session can't use the key directly to
+// decrypt other data. Grants can only be made for AWS resources. A key that
+// isn't known at plan time (one created in the same plan), or an alias, is
+// refused: asplanned can't tell which key it is.
+func (c ctx) customerKeyGrant(k, a string, acts []string) (Grant, error) {
+	v, ok := c.p.Resolve(c.rc, c.op, k, c.derive)
+	if !ok {
+		return Grant{}, fmt.Errorf("uses a customer KMS key in %q that isn't known until apply (a key created in the same plan, for example), so asplanned can't limit %s to it; create the key in an earlier apply and use its ARN", k, a)
+	}
+	if err := policySafe(k, v); err != nil {
+		return Grant{}, err
+	}
+	var arn string
+	switch {
+	case strings.HasPrefix(v, "arn:"+c.t.Partition+":kms:") && strings.Contains(v, ":key/"):
+		arn = v
+	case keyID.MatchString(v):
+		arn = fmt.Sprintf("arn:%s:kms:%s:%s:key/%s", c.t.Partition, c.t.Region, c.t.Account, v)
+	default:
+		return Grant{}, fmt.Errorf("%q is %q; asplanned limits KMS access to a key by its ARN or ID, not an alias, so use the key's ARN", k, v)
+	}
+	svc := keyService(c.rc.Type, acts)
+	if svc == "" {
+		return Grant{}, fmt.Errorf("uses the customer KMS key in %q, and asplanned can't tell which service uses it, so it doesn't grant %s", k, a)
+	}
+	cond := map[string]map[string][]string{"StringEquals": {"kms:ViaService": {svc + "." + c.t.Region + ".amazonaws.com"}}}
+	if strings.EqualFold(a, "kms:CreateGrant") {
+		cond["Bool"] = map[string][]string{"kms:GrantIsForAWSResource": {"true"}}
+	}
+	return Grant{Actions: []string{a}, Resources: []string{arn}, Condition: cond}, nil
+}
+
+// keyService is the service that calls KMS for a resource type: the service
+// of its own resource type in the AWS reference, or of its write actions.
+func keyService(typ string, acts []string) string {
+	sarTable()
+	touched := map[string]bool{}
+	svcs := map[string]bool{}
+	for _, a := range acts {
+		if IsRead(a) || guarded(a) {
+			continue
+		}
+		s, _, _ := strings.Cut(a, ":")
+		svcs[strings.ToLower(s)] = true
+		if info, ok := sar.Actions[strings.ToLower(a)]; ok {
+			for _, r := range info.Resources {
+				touched[r] = true
+			}
+		}
+	}
+	if own := ownType(typ, touched); own != "" {
+		s, _, _ := strings.Cut(own, ":")
+		return s
+	}
+	if len(svcs) == 1 {
+		for s := range svcs {
+			return s
+		}
+	}
+	return ""
 }

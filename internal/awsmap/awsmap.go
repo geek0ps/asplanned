@@ -186,7 +186,12 @@ func Map(p *tfplan.Plan, t Target) Result {
 					passRole = true
 				case guarded(a):
 					if k := customerKey(rc, op); k != "" && strings.HasPrefix(a, "kms:") && !strings.HasPrefix(a, "kms:Describe") && !strings.HasPrefix(a, "kms:List") {
-						res.Problems = append(res.Problems, Problem{rc.Address, fmt.Sprintf("uses the customer KMS key in %q, and asplanned doesn't grant %s for it yet", k, a)})
+						g, err := (ctx{p, rc, op, t}).customerKeyGrant(k, a, acts)
+						if err != nil {
+							res.Problems = append(res.Problems, Problem{rc.Address, err.Error()})
+							break
+						}
+						res.Grants = append(res.Grants, g)
 						break
 					}
 					res.Notes = append(res.Notes, Problem{rc.Address, "left out " + a + " (never allowed on any resource)"})
@@ -329,8 +334,8 @@ var guardedServices = map[string]string{
 }
 
 // customerKey returns the attribute holding a customer managed KMS key, if
-// the resource sets one. KMS actions for it aren't granted yet, so an apply
-// that needs them would fail part way; asplanned refuses up front instead.
+// the resource sets one. KMS actions are granted only on that key, and only
+// through the resource's service (customerKeyGrant).
 func customerKey(rc tfplan.ResourceChange, op tfplan.Op) string {
 	for _, k := range []string{"kms_key_id", "kms_key_arn", "kms_master_key_id", "encryption_key", "kms_key"} {
 		if v, ok := rc.Value(op, k); ok && v != "" {
