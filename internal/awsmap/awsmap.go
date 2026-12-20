@@ -558,7 +558,6 @@ func kindMatches(key, typ string) bool {
 	return typ == "aws_"+noun || strings.HasSuffix(typ, "_"+noun)
 }
 
-
 // arnBuilders build a planned resource's ARN from its known name, for
 // following references to .arn.
 var arnBuilders = map[string]func(m tfplan.ResourceChange, t Target) (string, bool){
