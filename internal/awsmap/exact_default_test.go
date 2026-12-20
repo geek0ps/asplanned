@@ -82,3 +82,30 @@ func TestEventRuleOnCustomBus(t *testing.T) {
 		}
 	}
 }
+
+func TestSecurityGroupRulesExclusive(t *testing.T) {
+	plan := func(actions, sg string) string {
+		return `{"format_version":"1.2","resource_changes":[{"address":"aws_vpc_security_group_rules_exclusive.x","mode":"managed","type":"aws_vpc_security_group_rules_exclusive","name":"x",
+			"provider_name":"registry.terraform.io/hashicorp/aws","change":{"actions":` + actions + `,"before":{"security_group_id":"sg-0123abcd"},"after":{` + sg + `"ingress_rule_ids":["sgr-1"],"egress_rule_ids":[]}}}]}`
+	}
+	r := Map(parse(t, plan(`["create"]`, `"security_group_id":"sg-0123abcd",`)), target)
+	if len(r.Problems) != 0 {
+		t.Fatal(r.Problems)
+	}
+	revoke := false
+	for _, g := range r.Grants {
+		if g.Actions[0] == "ec2:RevokeSecurityGroupIngress" {
+			revoke = true
+			if !slices.Contains(g.Resources, "arn:aws:ec2:eu-west-1:111122223333:security-group/sg-0123abcd") || slices.Contains(g.Resources, "*") {
+				t.Errorf("revoke on %v", g.Resources)
+			}
+		}
+	}
+	if !revoke {
+		t.Errorf("grants %+v", r.Grants)
+	}
+	r = Map(parse(t, plan(`["delete"]`, "")), target)
+	if len(r.Problems) != 0 || len(r.Grants) != 0 {
+		t.Errorf("destroy only removes it from state: %+v %v", r.Grants, r.Problems)
+	}
+}

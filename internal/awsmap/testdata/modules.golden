@@ -125,7 +125,7 @@
   actions-only  module.sg.aws_security_group.this[0]
   actions-only  module.sg.aws_vpc_security_group_egress_rule.this["all"]
   actions-only  module.sg.aws_vpc_security_group_ingress_rule.this["https"]
-  REFUSED       module.sg.aws_vpc_security_group_rules_exclusive.this[0]: resource type aws_vpc_security_group_rules_exclusive is not supported yet
+  actions-only  module.sg.aws_vpc_security_group_rules_exclusive.this[0]
   allow ec2:AuthorizeSecurityGroupEgress on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/*,arn:aws:ec2:eu-west-1:111122223333:security-group/*
   allow ec2:AuthorizeSecurityGroupEgress on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/*,arn:aws:ec2:eu-west-1:111122223333:security-group/*
   allow ec2:AuthorizeSecurityGroupIngress on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/*,arn:aws:ec2:eu-west-1:111122223333:security-group/*
@@ -146,6 +146,8 @@
   allow ec2:ModifyVpcTenancy on arn:aws:ec2:eu-west-1:111122223333:vpc/*
   allow ec2:RevokeSecurityGroupEgress on arn:aws:ec2:eu-west-1:111122223333:security-group/*
   allow ec2:RevokeSecurityGroupEgress on arn:aws:ec2:eu-west-1:111122223333:security-group/*
+  allow ec2:RevokeSecurityGroupEgress on arn:aws:ec2:eu-west-1:111122223333:security-group/*
+  allow ec2:RevokeSecurityGroupIngress on arn:aws:ec2:eu-west-1:111122223333:security-group/*
   allow ec2:RevokeSecurityGroupIngress on arn:aws:ec2:eu-west-1:111122223333:security-group/*
   allow ec2:RevokeSecurityGroupIngress on arn:aws:ec2:eu-west-1:111122223333:security-group/*
 == security-group (tag)
@@ -153,7 +155,7 @@
   tagged        module.sg.aws_security_group.this[0]
   tagged        module.sg.aws_vpc_security_group_egress_rule.this["all"]
   tagged        module.sg.aws_vpc_security_group_ingress_rule.this["https"]
-  REFUSED       module.sg.aws_vpc_security_group_rules_exclusive.this[0]: resource type aws_vpc_security_group_rules_exclusive is not supported yet
+  tagged        module.sg.aws_vpc_security_group_rules_exclusive.this[0]
   allow ec2:AuthorizeSecurityGroupEgress on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/*
   allow ec2:AuthorizeSecurityGroupEgress on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/*
   allow ec2:AuthorizeSecurityGroupEgress on arn:aws:ec2:eu-west-1:111122223333:security-group/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
@@ -203,6 +205,8 @@
   allow ec2:ModifyVpcTenancy on arn:aws:ec2:eu-west-1:111122223333:vpc/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:RevokeSecurityGroupEgress on arn:aws:ec2:eu-west-1:111122223333:security-group/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:RevokeSecurityGroupEgress on arn:aws:ec2:eu-west-1:111122223333:security-group/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
+  allow ec2:RevokeSecurityGroupEgress on arn:aws:ec2:eu-west-1:111122223333:security-group/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
+  allow ec2:RevokeSecurityGroupIngress on arn:aws:ec2:eu-west-1:111122223333:security-group/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:RevokeSecurityGroupIngress on arn:aws:ec2:eu-west-1:111122223333:security-group/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:RevokeSecurityGroupIngress on arn:aws:ec2:eu-west-1:111122223333:security-group/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
 == sns (no tag)
