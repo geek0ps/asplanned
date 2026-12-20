@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
@@ -18,7 +19,6 @@ import (
 	"github.com/geek0ps/asplanned/internal/azmap"
 	"github.com/geek0ps/asplanned/internal/azrun"
 	"github.com/geek0ps/asplanned/internal/azsens"
-	"github.com/geek0ps/asplanned/internal/runner"
 	"github.com/geek0ps/asplanned/internal/tfplan"
 )
 
@@ -37,6 +37,8 @@ func cmdExecAzure(args []string) error {
 	dryRun := fs.Bool("dry-run", false, "print the role assignments and stop")
 	wait := fs.Duration("wait", 10*time.Minute, "how long to wait for role assignments to take effect")
 	allowPrivileged := fs.Bool("allow-privileged-role-assignments", false, "let the plan assign roles that can grant or take over access (Owner, Contributor, User Access Administrator, RBAC Administrator, managed identity roles, roles with data actions or that allow Microsoft.Authorization writes, key reads, identity use, ...) or assign a role to a group")
+	var runAs runAsOpts
+	addRunAsFlags(fs, &runAs)
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -58,8 +60,14 @@ func cmdExecAzure(args []string) error {
 		return errors.New("sign in the apply identity with exactly one of: ASPLANNED_AZURE_CLIENT_SECRET, --web-identity-token-file, --github-oidc")
 	}
 
+	sb, unlock, err := runAs.sandbox(*dryRun)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
 	tf := tfBinary(cmdArgs)
-	js, err := runner.ShowJSON(tf, *planFile, "")
+	js, err := sb.ShowJSON(tf, *planFile, "")
 	if err != nil {
 		return err
 	}
@@ -98,7 +106,7 @@ func cmdExecAzure(args []string) error {
 	}
 	warnGranterCache()
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	granterCred, err := azidentity.NewDefaultAzureCredential(&azidentity.DefaultAzureCredentialOptions{TenantID: *tenant})
 	if err != nil {
@@ -184,19 +192,20 @@ func cmdExecAzure(args []string) error {
 	runID := newRunID(fmt.Sprint(scopes, chk.Conditionals))
 	fmt.Fprintf(os.Stderr, "asplanned: granting %d scopes to the apply identity\n", len(waitFor))
 	grants, err := granter.Grant(ctx, runID, principal, scopes, chk.Conditionals, time.Now().Add(*wait+12*time.Hour))
-	revoked := false
-	revoke := func() {
-		if revoked {
-			return
-		}
-		revoked = true
-		// Fresh context: clean up even after Ctrl-C.
-		if rerr := granter.Revoke(context.Background(), grants); rerr != nil {
+	// On Ctrl-C or SIGTERM the grants are taken away after signalGrace,
+	// whether or not Terraform has exited (at once on a second signal), as
+	// for AWS. Fresh context: clean up even after Ctrl-C.
+	rv, stopWatch := revokeOnSignals(func(context.Context) error {
+		rerr := granter.Revoke(context.Background(), grants)
+		if rerr != nil {
 			fmt.Fprintf(os.Stderr, "asplanned: removing role assignments: %v\n", rerr)
 		} else {
 			fmt.Fprintf(os.Stderr, "asplanned: removed %d role assignments and %d roles\n", len(grants.Assignments), len(grants.Roles))
 		}
-	}
+		return rerr
+	})
+	defer stopWatch()
+	revoke := func() { _ = rv.Revoke() }
 	defer revoke()
 	if err != nil {
 		return err
@@ -213,7 +222,7 @@ func cmdExecAzure(args []string) error {
 		"ARM_SUBSCRIPTION_ID="+*sub,
 		"ARM_RESOURCE_PROVIDER_REGISTRATIONS=none",
 	)
-	runErr := runner.Run(cmdArgs, "", nil, childEnv...)
+	runErr := sb.Run(cmdArgs, "", nil, childEnv...)
 
 	// Check, as the granter, that the run changed no access the plan
 	// didn't contain. First take the grants away and wait until Azure no

@@ -8,6 +8,13 @@ inputs:
   version:
     description: Release to install, such as v0.1.0-alpha.5, or "latest".
     default: latest
+  run-as:
+    description: >-
+      Linux only: the OS user asplanned runs Terraform as (created if needed,
+      and set as ASPLANNED_RUN_AS so `asplanned exec` uses it). Set to "" to
+      run Terraform as the runner user, which `asplanned exec` refuses on
+      Linux unless you pass --allow-same-user.
+    default: tfrun
 runs:
   using: composite
   steps:
@@ -16,3 +23,10 @@ runs:
       run: |
         "$GITHUB_ACTION_PATH/scripts/install.sh" "${{ inputs.version }}" "$RUNNER_TEMP/asplanned-bin"
         echo "$RUNNER_TEMP/asplanned-bin" >> "$GITHUB_PATH"
+    - name: Create the user Terraform runs as
+      if: runner.os == 'Linux' && inputs.run-as != ''
+      shell: bash
+      env:
+        RUN_AS: ${{ inputs.run-as }}
+      run: |
+        "$GITHUB_ACTION_PATH/scripts/run-as-setup.sh" "$RUN_AS"

@@ -61,7 +61,7 @@ As well as roles, asplanned now compares these with the plan and with a snapshot
 
 The snapshot and the check use a read-only session of their own, assumed from the same role before the apply and again after it. The session that runs Terraform can't change them, and its expiry doesn't stop the check.
 
-When the plan has any of these types, `--duration` defaults to 15 minutes. A shorter session leaves less time for something done with the credentials and undone before the check.
+The scoped credentials are revoked as soon as Terraform exits, before the check runs, and `--duration` defaults to 15 minutes. Something done with the credentials and undone before the check isn't seen by the check; `--verify-events` compares the session's CloudTrail events with the plan to catch that.
 
 When the check finds unplanned changes it can undo, it writes `asplanned-restore-XXXX/restore.sh` in the current directory. The script has the commands to undo them (delete an access key, remove a user from a group, put back an inline or key policy), and the files hold the documents from before the apply. Read it before running it.
 
