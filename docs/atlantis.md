@@ -7,9 +7,10 @@ make the changes in the plan the pull request showed.
 ## Credentials
 
 - **Atlantis server role:** read-only access (for `terraform plan`), plus
-  `sts:AssumeRole` on the apply role. If plans are large, also
-  `iam:CreatePolicy` and `iam:DeletePolicy` on
-  `arn:aws:iam::ACCOUNT:policy/asplanned/*`.
+  `sts:AssumeRole` on the apply role, and `iam:CreatePolicy`,
+  `iam:TagPolicy` and `iam:DeletePolicy` on
+  `arn:aws:iam::ACCOUNT:policy/asplanned/*` (asplanned scopes every session
+  with temporary managed policies and deletes them to revoke it).
 - **Apply role:** the permissions applies may need. asplanned limits each
   session to the plan, so this role is the upper limit, not what each apply
   gets. Its trust policy allows the Atlantis server role.

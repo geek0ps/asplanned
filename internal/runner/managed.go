@@ -3,8 +3,8 @@ package runner
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"github.com/aws/aws-sdk-go-v2/service/sts"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -12,11 +12,13 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/iam"
 	iamtypes "github.com/aws/aws-sdk-go-v2/service/iam/types"
+	"github.com/aws/aws-sdk-go-v2/service/sts"
 )
 
-// ManagedPath is the IAM path asplanned's temporary policies use. The identity
-// running asplanned needs iam:CreatePolicy and iam:DeletePolicy on
-// arn:aws:iam::ACCOUNT:policy/asplanned/* for large plans.
+// ManagedPath is the IAM path asplanned's temporary policies use. Every exec
+// run uses them: deleting them when Terraform exits revokes the scoped
+// session. The identity running asplanned needs iam:CreatePolicy,
+// iam:TagPolicy and iam:DeletePolicy on arn:aws:iam::ACCOUNT:policy/asplanned/*.
 const ManagedPath = "/asplanned/"
 
 // TempPolicies are managed policies created for one run.
@@ -74,6 +76,34 @@ func (tp *TempPolicies) Delete(ctx context.Context) error {
 		}
 	}
 	return first
+}
+
+// Recheck deletes the policies again at the end of the run. A process left
+// running with the scoped credentials, or anyone allowed to, could re-create
+// a policy with the same name, which would give the session its access back.
+// It returns an error naming any policy it found and deleted again.
+func (tp *TempPolicies) Recheck(ctx context.Context) error {
+	if tp == nil || len(tp.ARNs) == 0 {
+		return nil
+	}
+	cfg, err := tp.base(ctx)
+	if err != nil {
+		return fmt.Errorf("checking the temporary policies are still deleted: %w", err)
+	}
+	client := iam.NewFromConfig(cfg)
+	var errs []error
+	for _, a := range tp.ARNs {
+		_, err := client.DeletePolicy(ctx, &iam.DeletePolicyInput{PolicyArn: aws.String(a)})
+		var nse *iamtypes.NoSuchEntityException
+		switch {
+		case errors.As(err, &nse):
+		case err == nil:
+			errs = append(errs, fmt.Errorf("temporary policy %s existed again after it was deleted, which gives the scoped session access again; it is deleted now. Check CloudTrail for who created it", a))
+		default:
+			errs = append(errs, fmt.Errorf("checking temporary policy %s is still deleted: %w", a, err))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // IAMClient returns an IAM client that uses the scoped credentials. The

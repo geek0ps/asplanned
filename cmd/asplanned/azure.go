@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -37,6 +38,9 @@ func cmdExecAzure(args []string) error {
 	dryRun := fs.Bool("dry-run", false, "print the role assignments and stop")
 	wait := fs.Duration("wait", 10*time.Minute, "how long to wait for role assignments to take effect")
 	allowPrivileged := fs.Bool("allow-privileged-role-assignments", false, "let the plan assign roles that can grant or take over access (Owner, Contributor, User Access Administrator, RBAC Administrator, managed identity roles, roles with data actions or that allow Microsoft.Authorization writes, key reads, identity use, ...) or assign a role to a group")
+	var runAs string
+	var allowSame bool
+	addRunAsFlags(fs, &runAs, &allowSame)
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -58,8 +62,18 @@ func cmdExecAzure(args []string) error {
 		return errors.New("sign in the apply identity with exactly one of: ASPLANNED_AZURE_CLIENT_SECRET, --web-identity-token-file, --github-oidc")
 	}
 
+	if !*dryRun {
+		if err := checkSameUser(runtime.GOOS, *githubOIDC, runAs, allowSame); err != nil {
+			return err
+		}
+	}
+	sb := runner.Sandbox{User: runAs}
+	if err := sb.Check(); err != nil {
+		return err
+	}
+
 	tf := tfBinary(cmdArgs)
-	js, err := runner.ShowJSON(tf, *planFile, "")
+	js, err := sb.ShowJSON(tf, *planFile, "")
 	if err != nil {
 		return err
 	}
@@ -213,7 +227,7 @@ func cmdExecAzure(args []string) error {
 		"ARM_SUBSCRIPTION_ID="+*sub,
 		"ARM_RESOURCE_PROVIDER_REGISTRATIONS=none",
 	)
-	runErr := runner.Run(cmdArgs, "", nil, childEnv...)
+	runErr := sb.Run(cmdArgs, "", nil, childEnv...)
 
 	// Check, as the granter, that the run changed no access the plan
 	// didn't contain. First take the grants away and wait until Azure no
