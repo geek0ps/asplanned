@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -190,11 +191,41 @@ func (s Sandbox) Check() error {
 	if out, err := exec.Command("sudo", "-n", "-u", s.User, "true").CombinedOutput(); err != nil {
 		return fmt.Errorf("--run-as %s: can't switch to the user with `sudo -n -u %s` (it needs passwordless sudo to that user, with SETENV unless the rule is ALL): %v: %s", s.User, s.User, err, bytes.TrimSpace(out))
 	}
-	if exec.Command("sudo", "-n", "-u", s.User, "sudo", "-n", "true").Run() == nil {
-		return fmt.Errorf("--run-as %s can use sudo; use a user with no sudo rights", s.User)
+	if !s.hasNoSudoRights() {
+		return fmt.Errorf("--run-as %s may have sudo rules (or asplanned couldn't list them with `sudo -n -l -U %s`); use a user with no sudo rights", s.User, s.User)
 	}
 	return nil
 }
+
+// hasNoSudoRights lists the user's sudo rules: with `sudo -l -U USER` where
+// asplanned's user may (root, or sudo ALL), else as the user itself with
+// `sudo -n -l`. Anything but "no rules" counts as having some.
+func (s Sandbox) hasNoSudoRights() bool {
+	list := func(args ...string) string {
+		cmd := exec.Command("sudo", args...)
+		cmd.Env = []string{"LC_ALL=C", "PATH=/usr/sbin:/usr/bin:/sbin:/bin"}
+		out, _ := cmd.CombinedOutput()
+		return string(out)
+	}
+	if out := list("-n", "-l", "-U", s.User); noSudoRights(out, s.User) {
+		return true
+	} else if strings.Contains(out, "may run the following commands") {
+		return false
+	}
+	return noSudoRights(list("-n", "-u", s.User, "sudo", "-n", "-l"), s.User)
+}
+
+// noSudoRights reports whether sudo -l output says this user has no rules.
+// The user is matched, so a refusal about the user running the command
+// isn't taken for one about the user being checked.
+func noSudoRights(out, user string) bool {
+	return strings.Contains(out, "User "+user+" is not allowed to run sudo") || strings.Contains(out, "user "+user+" may not run sudo")
+}
+
+// LockDir holds one lock file per run-as user, created by
+// scripts/run-as-setup.sh and owned by root, so runs started by different
+// OS users exclude each other too.
+const LockDir = "/run/asplanned"
 
 // Lock takes the run-as user for this run, so two runs can't share it at
 // once (each would stop the other's processes, or see its credentials).
@@ -202,18 +233,7 @@ func (s Sandbox) Lock() (unlock func(), err error) {
 	if s.User == "" {
 		return func() {}, nil
 	}
-	dir := filepath.Join(os.TempDir(), fmt.Sprintf("asplanned-%d", os.Getuid()))
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return nil, err
-	}
-	fi, err := os.Lstat(dir)
-	if err != nil {
-		return nil, err
-	}
-	if !fi.IsDir() || fi.Mode().Perm() != 0o700 || !ownedByMe(fi) {
-		return nil, fmt.Errorf("%s isn't a directory only asplanned's user can use", dir)
-	}
-	return lockUser(dir, s.User)
+	return lockUser(LockDir, s.User)
 }
 
 // home makes a fresh, empty home directory owned by the user, so nothing one
@@ -226,43 +246,105 @@ func (s Sandbox) home() (string, error) {
 	return strings.TrimSpace(string(out)), nil
 }
 
-// sudoAs runs a command as the user and returns its exit code.
-func (s Sandbox) sudoAs(args ...string) (int, error) {
-	err := exec.Command("sudo", append([]string{"-n", "-u", s.User}, args...)...).Run()
-	var ee *exec.ExitError
-	if errors.As(err, &ee) {
-		return ee.ExitCode(), nil
-	}
+// procsOf lists the processes with uid as any of their user IDs, read
+// from root (normally /proc) by asplanned itself, so a process of the user
+// can't hide by interfering with a pgrep it runs. Zombies are left out:
+// they run nothing.
+func procsOf(uid int, root string) ([]int, error) {
+	ents, err := os.ReadDir(root)
 	if err != nil {
-		return -1, err
+		return nil, err
 	}
-	return 0, nil
+	want := fmt.Sprint(uid)
+	var out []int
+	for _, e := range ents {
+		pid, err := strconv.Atoi(e.Name())
+		if err != nil {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(root, e.Name(), "status"))
+		if err != nil {
+			continue // exited
+		}
+		mine, zombie := false, false
+		for _, l := range strings.Split(string(b), "\n") {
+			if v, ok := strings.CutPrefix(l, "State:"); ok && strings.HasPrefix(strings.TrimSpace(v), "Z") {
+				zombie = true
+			}
+			if v, ok := strings.CutPrefix(l, "Uid:"); ok && slices.Contains(strings.Fields(v), want) {
+				mine = true
+			}
+		}
+		if mine && !zombie {
+			out = append(out, pid)
+		}
+	}
+	sort.Ints(out)
+	return out, nil
+}
+
+// procHidden reports whether /proc is mounted with hidepid, which would hide
+// the user's processes from asplanned.
+func procHidden() bool {
+	b, err := os.ReadFile("/proc/self/mountinfo")
+	if err != nil {
+		return true
+	}
+	for _, l := range strings.Split(string(b), "\n") {
+		f := strings.Fields(l)
+		if len(f) > 4 && f[4] == "/proc" {
+			for _, o := range strings.Split(f[len(f)-1], ",") {
+				if v, ok := strings.CutPrefix(o, "hidepid="); ok && v != "0" && v != "off" {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 // stopAll kills the user's processes until none are left (a process may be
-// forking), or fails. run runs a command as the user and returns its exit
-// code.
-func stopAll(user string, run func(args ...string) (int, error), tries int, pause time.Duration) error {
+// forking), or fails.
+func stopAll(user string, list func() ([]int, error), kill func([]int) error, tries int, pause time.Duration) error {
 	for i := 0; i < tries; i++ {
-		if code, err := run("pkill", "-KILL", "-u", user); err != nil || code > 1 {
-			return fmt.Errorf("stopping %s's processes: pkill exit %d: %v", user, code, err)
+		pids, err := list()
+		if err != nil {
+			return fmt.Errorf("listing %s's processes: %w", user, err)
 		}
-		code, err := run("pgrep", "-u", user)
-		if err != nil || code > 1 {
-			return fmt.Errorf("listing %s's processes: pgrep exit %d: %v", user, code, err)
+		if len(pids) == 0 {
+			return nil
 		}
-		if code == 1 {
-			return nil // none left
-		}
+		_ = kill(pids) // some may have exited already; the next list tells
 		time.Sleep(pause)
 	}
 	return fmt.Errorf("processes of %s survived %d rounds of kill -KILL; something may still hold the credentials", user, tries)
 }
 
-// stop kills every process the user has. The user must be dedicated to
-// asplanned for this reason.
+// stop kills every process the user has, checking with its own reading of
+// /proc. The user must be dedicated to asplanned for this reason.
 func (s Sandbox) stop() error {
-	return stopAll(s.User, s.sudoAs, 50, 100*time.Millisecond)
+	u, err := user.Lookup(s.User)
+	if err != nil {
+		return err
+	}
+	uid, err := strconv.Atoi(u.Uid)
+	if err != nil {
+		return err
+	}
+	if procHidden() {
+		return errors.New("/proc is mounted with hidepid, so asplanned can't check that the --run-as user has no processes left")
+	}
+	list := func() ([]int, error) { return procsOf(uid, "/proc") }
+	kill := func(pids []int) error {
+		args := []string{"-n", "-u", s.User, "kill", "-KILL"}
+		for _, p := range pids {
+			args = append(args, strconv.Itoa(p))
+		}
+		_ = exec.Command("sudo", args...).Run()
+		// And anything forked since the list.
+		return exec.Command("sudo", "-n", "-u", s.User, "pkill", "-KILL", "-u", s.User).Run()
+	}
+	return stopAll(s.User, list, kill, 50, 100*time.Millisecond)
 }
 
 // start runs the command, with output to out and errb if given, else to

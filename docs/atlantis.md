@@ -45,8 +45,12 @@ provider can't read the Atlantis server's environment or credential files.
 Create a dedicated user with no login shell and no sudo (for example with
 `scripts/run-as-setup.sh tfrun`), allow the Atlantis user to run commands as
 it with `sudo -n -u tfrun` (with `SETENV`), and make the repositories Atlantis
-checks out readable and writable by it. Pass `--allow-same-user` instead to
-accept the risk.
+checks out readable and writable by it. The script also creates the lock file
+`/run/asplanned/tfrun.lock`; run it again after a reboot. asplanned checks
+that tfrun has no sudo rules with `sudo -n -l -U tfrun` if the Atlantis user
+may run it, else by asking as tfrun. Pass `--allow-same-user` instead to
+accept the risk; Terraform can then also kill asplanned before it revokes the
+credentials.
 
 The plan step stays as it is. Install asplanned on the Atlantis server image
 (see the README for the Homebrew tap and signed binaries).

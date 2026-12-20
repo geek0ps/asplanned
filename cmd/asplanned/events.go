@@ -64,12 +64,12 @@ func (t *trail) LookupEvents(ctx context.Context, in *cloudtrail.LookupEventsInp
 
 // checkEvents is --verify-events: it compares the scoped session's CloudTrail
 // events with the plan's session policy.
-func checkEvents(ctx context.Context, region string, as runner.Assumer, key string, start, marker time.Time, doc policy.Document, known map[string]bool) error {
+func checkEvents(ctx context.Context, partition, region string, as runner.Assumer, key string, start, marker time.Time, doc policy.Document, known map[string]bool) error {
 	fmt.Fprintln(os.Stderr, "asplanned: waiting for CloudTrail to deliver the session's events (up to 15 minutes)")
 	regional := &trail{as: as, region: region}
 	var global verify.EventsAPI = regional
-	if region != "us-east-1" {
-		global = &trail{as: as, region: "us-east-1"}
+	if g := globalRegion(partition); region != g {
+		global = &trail{as: as, region: g}
 	}
 	r, err := verify.Events(ctx, verify.EventsQuery{
 		AccessKeyID: key, Start: start, Marker: marker,

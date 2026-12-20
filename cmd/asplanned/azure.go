@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
@@ -105,7 +106,7 @@ func cmdExecAzure(args []string) error {
 	}
 	warnGranterCache()
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	granterCred, err := azidentity.NewDefaultAzureCredential(&azidentity.DefaultAzureCredentialOptions{TenantID: *tenant})
 	if err != nil {
@@ -191,19 +192,20 @@ func cmdExecAzure(args []string) error {
 	runID := newRunID(fmt.Sprint(scopes, chk.Conditionals))
 	fmt.Fprintf(os.Stderr, "asplanned: granting %d scopes to the apply identity\n", len(waitFor))
 	grants, err := granter.Grant(ctx, runID, principal, scopes, chk.Conditionals, time.Now().Add(*wait+12*time.Hour))
-	revoked := false
-	revoke := func() {
-		if revoked {
-			return
-		}
-		revoked = true
-		// Fresh context: clean up even after Ctrl-C.
-		if rerr := granter.Revoke(context.Background(), grants); rerr != nil {
+	// On Ctrl-C or SIGTERM the grants are taken away after signalGrace,
+	// whether or not Terraform has exited (at once on a second signal), as
+	// for AWS. Fresh context: clean up even after Ctrl-C.
+	rv, stopWatch := revokeOnSignals(func(context.Context) error {
+		rerr := granter.Revoke(context.Background(), grants)
+		if rerr != nil {
 			fmt.Fprintf(os.Stderr, "asplanned: removing role assignments: %v\n", rerr)
 		} else {
 			fmt.Fprintf(os.Stderr, "asplanned: removed %d role assignments and %d roles\n", len(grants.Assignments), len(grants.Roles))
 		}
-	}
+		return rerr
+	})
+	defer stopWatch()
+	revoke := func() { _ = rv.Revoke() }
 	defer revoke()
 	if err != nil {
 		return err

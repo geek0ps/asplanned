@@ -1,6 +1,8 @@
 package runner
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -114,41 +116,35 @@ func TestVetUser(t *testing.T) {
 	}
 }
 
-// fakeProcs answers pkill and pgrep: the user has processes for the first
-// `alive` pgrep calls.
-type fakeProcs struct{ alive, pgreps, pkills int }
-
-func (f *fakeProcs) run(args ...string) (int, error) {
-	switch {
-	case slices.Contains(args, "pkill"):
-		f.pkills++
-		return 0, nil
-	case slices.Contains(args, "pgrep"):
-		f.pgreps++
-		if f.pgreps <= f.alive {
-			return 0, nil
-		}
-		return 1, nil
-	}
-	return 2, nil
-}
-
 func TestStopAllLoopsUntilNoneLeft(t *testing.T) {
-	f := &fakeProcs{alive: 3}
-	if err := stopAll("tfrun", f.run, 10, 0); err != nil {
+	lists, kills := 0, 0
+	list := func() ([]int, error) {
+		lists++
+		if lists <= 3 {
+			return []int{42}, nil
+		}
+		return nil, nil
+	}
+	kill := func([]int) error { kills++; return nil }
+	if err := stopAll("tfrun", list, kill, 10, 0); err != nil {
 		t.Fatal(err)
 	}
-	if f.pkills != 4 {
-		t.Errorf("pkills = %d, want 4", f.pkills)
+	if kills != 3 {
+		t.Errorf("kills = %d, want 3", kills)
 	}
-	f = &fakeProcs{alive: 1 << 30}
-	if err := stopAll("tfrun", f.run, 5, 0); err == nil || !strings.Contains(err.Error(), "tfrun") {
+	forever := func() ([]int, error) { return []int{42}, nil }
+	if err := stopAll("tfrun", forever, kill, 5, 0); err == nil || !strings.Contains(err.Error(), "tfrun") {
 		t.Errorf("want an error when processes survive, got %v", err)
 	}
 }
 
-func TestLockRunAsUser(t *testing.T) {
+// Two holders of the lock exclude each other. (That the file must be owned
+// by root is tested in TestLockNeedsRootOwnedFile and the container check.)
+func TestLockExcludes(t *testing.T) {
+	defer func(f func(os.FileInfo) bool) { rootOwned = f }(rootOwned)
+	rootOwned = func(os.FileInfo) bool { return true }
 	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "tfrun.lock"), nil, 0o644)
 	unlock, err := lockUser(dir, "tfrun")
 	if err != nil {
 		t.Fatal(err)
@@ -162,4 +158,51 @@ func TestLockRunAsUser(t *testing.T) {
 		t.Fatalf("after unlock: %v", err)
 	}
 	u2()
+}
+
+func TestNoSudoRights(t *testing.T) {
+	for out, want := range map[string]bool{
+		"User tfrun is not allowed to run sudo on runnervm.\n":                                    true,
+		"Sorry, user tfrun may not run sudo on runnervm.\n":                                       true,
+		"User tfrun may run the following commands on host:\n    (root) NOPASSWD: /usr/bin/tee\n": false,
+		"sudo: a password is required\n":                                                          false,
+		"Sorry, user runner may not run sudo on runnervm.\n":                                      false,
+		"": false,
+	} {
+		if got := noSudoRights(out, "tfrun"); got != want {
+			t.Errorf("%q: got %v", out, got)
+		}
+	}
+}
+
+func TestProcsOf(t *testing.T) {
+	root := t.TempDir()
+	write := func(pid, status string) {
+		os.MkdirAll(filepath.Join(root, pid), 0o755)
+		os.WriteFile(filepath.Join(root, pid, "status"), []byte(status), 0o644)
+	}
+	write("10", "Name:\tsh\nState:\tS (sleeping)\nUid:\t999\t999\t999\t999\n")
+	write("11", "Name:\tbash\nState:\tR (running)\nUid:\t1000\t1000\t1000\t1000\n")
+	write("12", "Name:\tz\nState:\tZ (zombie)\nUid:\t999\t999\t999\t999\n")
+	write("13", "Name:\tsetuid\nState:\tS (sleeping)\nUid:\t1000\t999\t1000\t1000\n")
+	os.MkdirAll(filepath.Join(root, "self"), 0o755)
+	got, err := procsOf(999, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got, []int{10, 13}) {
+		t.Errorf("got %v, want [10 13] (no zombies, any uid field)", got)
+	}
+}
+
+func TestLockNeedsRootOwnedFile(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := lockUser(dir, "tfrun"); err == nil || !strings.Contains(err.Error(), "run-as-setup.sh") {
+		t.Errorf("missing lock file: %v", err)
+	}
+	os.WriteFile(filepath.Join(dir, "tfrun.lock"), nil, 0o644)
+	// Owned by the test's user, not root.
+	if _, err := lockUser(dir, "tfrun"); err == nil || !strings.Contains(err.Error(), "root") {
+		t.Errorf("lock file not owned by root: %v", err)
+	}
 }

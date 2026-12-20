@@ -238,8 +238,13 @@ func compareEvents(evs []cttypes.Event, doc policy.Document, known map[string]bo
 		}
 		var outside []string
 		d := detail(e)
-		for _, n := range names {
-			if !resourceExpected(n, stmts, known) && !createdByCall(d, n) {
+		for _, res := range e.Resources {
+			n := aws.ToString(res.ResourceName)
+			if n == "" {
+				continue
+			}
+			svc, kind := eventKind(aws.ToString(res.ResourceType), aws.ToString(e.EventSource))
+			if !resourceExpected(n, svc, kind, stmts) && !knownID(known, svc, kind, n) && !createdByCall(d, n) {
 				outside = append(outside, n)
 			}
 		}
@@ -332,19 +337,28 @@ func allowing(doc policy.Document, action string) []policy.Statement {
 }
 
 // resourceExpected reports whether a resource CloudTrail names is one the
-// statements allow, or one the plan mentions. CloudTrail gives some
+// statements allow. A name (not an ARN) is compared with the last part of
+// each ARN of the same service and kind. CloudTrail gives some
 // resources as ARNs and some as names (IAM users and groups, for example);
 // a name is compared with the last part of each ARN.
-func resourceExpected(name string, stmts []policy.Statement, known map[string]bool) bool {
-	if known[name] || known[tail(name)] {
-		return true
-	}
+func resourceExpected(name, svc, kind string, stmts []policy.Statement) bool {
 	for _, s := range stmts {
 		for _, pat := range strs(s.Resource) {
 			if pat == "*" || glob(pat, name) {
 				return true
 			}
-			if !strings.HasPrefix(name, "arn:") && glob(tail(pat), name) {
+			if strings.HasPrefix(name, "arn:") {
+				continue
+			}
+			// A name matches an ARN of the same service and kind only.
+			ps, pk := arnKind(pat)
+			if ps != "" && ps != svc {
+				continue
+			}
+			if pk != "" && kind != "" && pk != kind {
+				continue
+			}
+			if glob(tail(pat), name) {
 				return true
 			}
 		}
@@ -386,70 +400,157 @@ func strs(v any) []string {
 }
 
 // PlanIdentifiers returns the identifiers of the plan's resources, before
-// and after the change: values of id, arn and name attributes, of attributes
-// ending in _id, _arn or _name (or their plurals), and of users, groups and
-// roles lists, with the last part of each ARN. Tags, descriptions, policy
-// documents and other free text are left out, so a plan can't make a
-// resource "known" by mentioning it in a tag.
+// and after the change, as "service/kind/value" keys, so an identifier only
+// vouches for a resource of the same service and kind (a planned SNS topic
+// named like an IAM group says nothing about the group). Identifiers are the
+// values of id, arn and name attributes, of attributes ending in _id, _arn
+// or _name (or their plurals), and of users, groups and roles lists, with
+// the last part of each ARN. An ARN's service and kind come from the ARN; a
+// name's from its attribute (users: an IAM user; role_name: a role) or, for
+// id and name, from the resource type. Tags, descriptions, policy documents
+// and other free text are left out, so a plan can't make a resource "known"
+// by mentioning it in a tag.
 func PlanIdentifiers(p *tfplan.Plan) map[string]bool {
 	out := map[string]bool{}
-	add := func(v any) {
-		var walk func(v any)
-		walk = func(v any) {
-			switch x := v.(type) {
-			case string:
-				if x != "" && !strings.ContainsAny(x, "{} \n") {
-					out[x] = true
-					if strings.HasPrefix(x, "arn:") {
-						out[tail(x)] = true
-					}
-				}
-			case []any:
-				for _, e := range x {
-					walk(e)
-				}
-			}
-		}
-		walk(v)
-	}
-	var walk func(m map[string]any)
-	walk = func(m map[string]any) {
-		for k, v := range m {
-			if identifierKey(k) {
-				add(v)
-				continue
-			}
-			// Nested blocks (lists of objects), but not tags.
-			if k == "tags" || k == "tags_all" {
-				continue
-			}
-			switch x := v.(type) {
-			case map[string]any:
-				walk(x)
-			case []any:
-				for _, e := range x {
-					if o, ok := e.(map[string]any); ok {
-						walk(o)
-					}
-				}
-			}
-		}
-	}
 	for _, rc := range p.ResourceChanges {
+		svc, kind := tfKind(rc.Type)
+		var walk func(m map[string]any)
+		walk = func(m map[string]any) {
+			for k, v := range m {
+				if attr, ok := identifierKind(k); ok {
+					if attr == "" {
+						attr = kind
+					}
+					addIDs(out, svc, attr, v)
+					continue
+				}
+				// Nested blocks (lists of objects), but not tags.
+				if k == "tags" || k == "tags_all" {
+					continue
+				}
+				switch x := v.(type) {
+				case map[string]any:
+					walk(x)
+				case []any:
+					for _, e := range x {
+						if o, ok := e.(map[string]any); ok {
+							walk(o)
+						}
+					}
+				}
+			}
+		}
 		walk(rc.Change.Before)
 		walk(rc.Change.After)
 	}
 	return out
 }
 
-func identifierKey(k string) bool {
-	switch k {
-	case "id", "arn", "name", "users", "groups", "roles", "user", "group", "role":
-		return true
+func addIDs(out map[string]bool, svc, kind string, v any) {
+	switch x := v.(type) {
+	case string:
+		if x == "" || strings.ContainsAny(x, "{} \n") {
+			return
+		}
+		if strings.HasPrefix(x, "arn:") {
+			as, ak := arnKind(x)
+			out[as+"/"+ak+"/"+x] = true
+			out[as+"/"+ak+"/"+tail(x)] = true
+			return
+		}
+		out[svc+"/"+kind+"/"+x] = true
+	case []any:
+		for _, e := range x {
+			addIDs(out, svc, kind, e)
+		}
 	}
-	for _, suf := range []string{"_id", "_ids", "_arn", "_arns", "_name", "_names"} {
-		if strings.HasSuffix(k, suf) {
+}
+
+// normKind lowercases a kind and drops separators: log_group, LogGroup and
+// loggroup are the same.
+func normKind(k string) string {
+	return strings.ToLower(strings.NewReplacer("_", "", "-", "", ":", "").Replace(k))
+}
+
+// tfKind is the service and kind of a Terraform AWS resource type, named as
+// CloudTrail's resource types are: aws_iam_group is iam/group,
+// aws_cloudwatch_log_group logs/loggroup (AWS::Logs::LogGroup).
+func tfKind(t string) (string, string) {
+	parts := strings.SplitN(strings.TrimPrefix(t, "aws_"), "_", 2)
+	if len(parts) < 2 {
+		return parts[0], ""
+	}
+	svc, rest := parts[0], parts[1]
+	if svc == "cloudwatch" {
+		switch {
+		case strings.HasPrefix(rest, "log_"):
+			svc = "logs"
+		case strings.HasPrefix(rest, "event_"):
+			svc, rest = "events", strings.TrimPrefix(rest, "event_")
+		}
+	}
+	return svc, normKind(rest)
+}
+
+// identifierKind reports whether an attribute holds identifiers, and the
+// kind of resource they name ("" for the resource's own kind).
+func identifierKind(k string) (string, bool) {
+	switch k {
+	case "id", "arn", "name":
+		return "", true
+	case "users", "user":
+		return "user", true
+	case "groups", "group":
+		return "group", true
+	case "roles", "role":
+		return "role", true
+	}
+	for _, suf := range []string{"_ids", "_id", "_arns", "_arn", "_names", "_name"} {
+		if p, ok := strings.CutSuffix(k, suf); ok {
+			return normKind(p), true
+		}
+	}
+	return "", false
+}
+
+// arnKind is an ARN's service and kind: arn:aws:iam::1:user/x is iam/user.
+// A kind isn't always in the ARN (SQS queues), so it may be empty.
+func arnKind(a string) (string, string) {
+	f := strings.SplitN(a, ":", 6)
+	if len(f) < 6 {
+		return "", ""
+	}
+	res := f[5]
+	if i := strings.IndexAny(res, "/:"); i >= 0 {
+		return f[2], normKind(res[:i])
+	}
+	return f[2], ""
+}
+
+// eventKind is the service and kind of a resource in a CloudTrail event:
+// from its type (AWS::IAM::User is iam/user), or only the service, from the
+// event source, if it has none.
+func eventKind(resourceType, source string) (string, string) {
+	if f := strings.Split(resourceType, "::"); len(f) == 3 {
+		return strings.ToLower(f[1]), normKind(f[2])
+	}
+	return strings.TrimSuffix(source, ".amazonaws.com"), ""
+}
+
+// knownID reports whether the plan names this resource as one of its own
+// identifiers, for the same service and kind. An empty kind on either side
+// matches any kind of the service.
+func knownID(known map[string]bool, svc, kind, name string) bool {
+	for _, n := range []string{name, tail(name)} {
+		if known[svc+"/"+kind+"/"+n] || known[svc+"//"+n] {
 			return true
+		}
+		if kind == "" {
+			for k := range known {
+				if strings.HasPrefix(k, svc+"/") && strings.HasSuffix(k, "/"+n) && strings.Count(k[len(svc)+1:len(k)-len(n)-1], "/") == 0 {
+					return true
+				}
+			}
 		}
 	}
 	return false

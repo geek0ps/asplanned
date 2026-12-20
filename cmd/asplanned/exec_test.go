@@ -32,7 +32,7 @@ func TestSessionDocsAlwaysManagedWithProbe(t *testing.T) {
 		{Sid: "Reads", Effect: "Allow", Action: "sts:GetCallerIdentity", Resource: "*"},
 		{Effect: "Allow", Action: "sqs:CreateQueue", Resource: "arn:aws:sqs:eu-west-1:111122223333:q"},
 	}}
-	docs, err := sessionDocs(doc, "eu-west-1")
+	docs, err := sessionDocs(doc, "aws", "eu-west-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestSessionDocsProbeInFirstPart(t *testing.T) {
 		doc.Statement = append(doc.Statement, policy.Statement{Effect: "Allow", Action: "sqs:CreateQueue",
 			Resource: []string{fmt.Sprintf("arn:aws:sqs:eu-west-1:111122223333:queue-with-a-long-name-%03d-a", i), fmt.Sprintf("arn:aws:sqs:eu-west-1:111122223333:queue-with-a-long-name-%03d-b", i)}})
 	}
-	docs, err := sessionDocs(doc, "eu-west-1")
+	docs, err := sessionDocs(doc, "aws", "eu-west-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestSessionDocsLimitWritesToRegions(t *testing.T) {
 		{Effect: "Allow", Action: "iam:TagUser", Resource: "arn:aws:iam::111122223333:user/u",
 			Condition: map[string]map[string][]string{"StringEquals": {"aws:RequestTag/a": {"b"}}}},
 	}}
-	docs, err := sessionDocs(doc, "eu-west-1")
+	docs, err := sessionDocs(doc, "aws", "eu-west-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestSessionDocsLimitWritesToRegions(t *testing.T) {
 	if docs[0].Statement[3].Condition["StringEquals"]["aws:RequestTag/a"] == nil {
 		t.Error("existing condition lost")
 	}
-	if docs2, _ := sessionDocs(doc, "us-east-1"); !slices.Equal(docs2[0].Statement[2].Condition["StringEquals"]["aws:RequestedRegion"], []string{"us-east-1"}) {
+	if docs2, _ := sessionDocs(doc, "aws", "us-east-1"); !slices.Equal(docs2[0].Statement[2].Condition["StringEquals"]["aws:RequestedRegion"], []string{"us-east-1"}) {
 		t.Errorf("us-east-1 plan: %v", docs2[0].Statement[2].Condition)
 	}
 }
@@ -171,11 +171,35 @@ func TestSessionDocsFitModulePlans(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		docs, err := sessionDocs(policy.Build(res.Grants, res.Reads), "eu-west-1")
+		docs, err := sessionDocs(policy.Build(res.Grants, res.Reads), "aws", "eu-west-1")
 		if err != nil {
 			t.Errorf("%s: %v", filepath.Base(f), err)
 			continue
 		}
 		t.Logf("%s: %d managed policies (%d without the region limit)", filepath.Base(f), len(docs), len(before))
+	}
+}
+
+// Global services are called in the partition's own main region.
+func TestSessionDocsPartitionGlobalRegion(t *testing.T) {
+	doc := policy.Document{Version: "2012-10-17", Statement: []policy.Statement{
+		{Effect: "Allow", Action: "sqs:CreateQueue", Resource: "arn:aws-cn:sqs:cn-northwest-1:111122223333:q"},
+	}}
+	for _, c := range []struct{ partition, region, global string }{
+		{"aws", "eu-west-1", "us-east-1"},
+		{"aws-cn", "cn-northwest-1", "cn-north-1"},
+		{"aws-us-gov", "us-gov-east-1", "us-gov-west-1"},
+	} {
+		docs, err := sessionDocs(doc, c.partition, c.region)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := docs[0].Statement[1].Condition["StringEquals"]["aws:RequestedRegion"]
+		if !slices.Equal(got, []string{c.region, c.global}) {
+			t.Errorf("%s: %v", c.partition, got)
+		}
+		if globalRegion(c.partition) != c.global {
+			t.Errorf("globalRegion(%s) = %s", c.partition, globalRegion(c.partition))
+		}
 	}
 }

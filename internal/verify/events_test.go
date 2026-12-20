@@ -105,7 +105,15 @@ func evt(at time.Duration, source, name string, readOnly bool, errCode string, r
 	}
 	e.CloudTrailEvent = aws.String(ct)
 	for _, r := range res {
-		e.Resources = append(e.Resources, cttypes.Resource{ResourceName: aws.String(r)})
+		rt, name, ok := strings.Cut(r, "|")
+		if !ok {
+			rt, name = "", r
+		}
+		rs := cttypes.Resource{ResourceName: aws.String(name)}
+		if rt != "" {
+			rs.ResourceType = aws.String(rt)
+		}
+		e.Resources = append(e.Resources, rs)
 	}
 	return e
 }
@@ -138,14 +146,14 @@ func TestEventsFlagsWritesOutsideThePolicy(t *testing.T) {
 	}, markers(time.Minute)[0])}
 	global := &fakeLookup{events: append([]cttypes.Event{
 		evt(time.Second, "iam.amazonaws.com", "CreateGroup", false, "", "app"),
-		evt(2*time.Second, "iam.amazonaws.com", "AddUserToGroup", false, "", "app", "alice"),
-		evt(3*time.Second, "iam.amazonaws.com", "AddUserToGroup", false, "", "app", "bob"),
-		evt(4*time.Second, "iam.amazonaws.com", "RemoveUserFromGroup", false, "", "app", "bob"),
+		evt(2*time.Second, "iam.amazonaws.com", "AddUserToGroup", false, "", "AWS::IAM::Group|app", "AWS::IAM::User|alice"),
+		evt(3*time.Second, "iam.amazonaws.com", "AddUserToGroup", false, "", "AWS::IAM::Group|app", "AWS::IAM::User|bob"),
+		evt(4*time.Second, "iam.amazonaws.com", "RemoveUserFromGroup", false, "", "AWS::IAM::Group|app", "AWS::IAM::User|bob"),
 		evt(5*time.Second, "iam.amazonaws.com", "CreateUser", false, "AccessDenied", "mallory"),
 		evt(6*time.Second, "iam.amazonaws.com", "GetGroup", true, "", "app"),
 	}, markers(time.Minute)[1])}
 	q := query(regional, global)
-	q.Known = map[string]bool{"alice": true}
+	q.Known = map[string]bool{"iam/user/alice": true}
 	r, err := Events(context.Background(), q, planDoc)
 	if err != nil {
 		t.Fatal(err)
@@ -269,7 +277,8 @@ func TestEventsIgnoresIDsTheCallCreated(t *testing.T) {
 }
 
 // Only identifiers of the planned resources count as known, not any string
-// in the plan (such as a tag value naming someone else's user).
+// in the plan (such as a tag value naming someone else's user), and each
+// only for its own service and kind of resource.
 func TestPlanIdentifiers(t *testing.T) {
 	p := &tfplan.Plan{ResourceChanges: []tfplan.ResourceChange{
 		{Type: "aws_iam_group_membership", Change: tfplan.Change{Actions: []string{"create"}, After: map[string]any{
@@ -283,17 +292,49 @@ func TestPlanIdentifiers(t *testing.T) {
 		{Type: "aws_iam_policy", Change: tfplan.Change{Actions: []string{"create"}, After: map[string]any{
 			"name": "pol", "policy": `{"Statement":[{"Resource":"arn:aws:iam::111122223333:user/victim4"}]}`,
 		}}},
+		{Type: "aws_sns_topic", Change: tfplan.Change{Actions: []string{"create"}, After: map[string]any{"name": "prod-admins"}}},
+		{Type: "aws_cloudwatch_log_group", Change: tfplan.Change{Actions: []string{"create"}, After: map[string]any{"name": "/app/logs"}}},
+		{Type: "aws_lambda_function", Change: tfplan.Change{Actions: []string{"create"}, After: map[string]any{
+			"function_name": "fn", "role": "arn:aws:iam::111122223333:role/fn-role"}}},
 	}}
 	k := PlanIdentifiers(p)
-	for _, want := range []string{"alice", "app", "carol", "arn:aws:iam::111122223333:user/team/carol", "pol"} {
+	for _, want := range []string{"iam/user/alice", "iam/group/app", "iam/user/carol", "iam/user/arn:aws:iam::111122223333:user/team/carol", "iam/policy/pol", "sns/topic/prod-admins", "logs/loggroup//app/logs", "lambda/function/fn", "iam/role/fn-role"} {
 		if !k[want] {
-			t.Errorf("%s should be known", want)
+			t.Errorf("%s should be known; have %v", want, k)
 		}
 	}
-	for _, bad := range []string{"victim", "victim2", "victim3", "victim4"} {
-		if k[bad] {
-			t.Errorf("%s should not be known", bad)
+	for key := range k {
+		for _, bad := range []string{"victim", "victim2", "victim3", "victim4"} {
+			if strings.HasSuffix(key, "/"+bad) {
+				t.Errorf("%s should not be known", key)
+			}
 		}
+	}
+}
+
+// A planned SNS topic named like an IAM group doesn't make that group known.
+func TestKnownIsPerKind(t *testing.T) {
+	p := &tfplan.Plan{ResourceChanges: []tfplan.ResourceChange{
+		{Type: "aws_sns_topic", Change: tfplan.Change{Actions: []string{"create"}, After: map[string]any{"name": "prod-admins"}}},
+		{Type: "aws_iam_group_membership", Change: tfplan.Change{Actions: []string{"create"}, After: map[string]any{"group": "app", "users": []any{"alice"}}}},
+	}}
+	doc := policy.Document{Version: "2012-10-17", Statement: []policy.Statement{
+		{Effect: "Allow", Action: "iam:AddUserToGroup", Resource: "arn:aws:iam::111122223333:group/app"},
+	}}
+	tr := &fakeLookup{events: append(markers(time.Minute),
+		evt(time.Second, "iam.amazonaws.com", "AddUserToGroup", false, "", "AWS::IAM::Group|app", "AWS::IAM::User|alice"),
+		evt(2*time.Second, "iam.amazonaws.com", "AddUserToGroup", false, "", "AWS::IAM::Group|prod-admins", "AWS::IAM::User|alice"),
+		evt(3*time.Second, "iam.amazonaws.com", "AddUserToGroup", false, "", "AWS::IAM::Group|app", "AWS::IAM::User|app"),
+	)}
+	q := query(tr, tr)
+	q.Known = PlanIdentifiers(p)
+	r, err := Events(context.Background(), q, doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(r.Findings, "\n")
+	if len(r.Findings) != 2 || !strings.Contains(got, "prod-admins") || !strings.Contains(got, "on app:") {
+		t.Errorf("want findings for group prod-admins and user app, got:\n%s", got)
 	}
 }
 

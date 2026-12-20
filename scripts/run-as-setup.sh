@@ -33,9 +33,14 @@ if id "$user" >/dev/null 2>&1; then
     esac
   done
 else
-  # A system user with no sudo and no login shell.
-  sudo useradd --system --create-home --shell /usr/sbin/nologin --comment "$marker" "$user"
+  # A system user with no sudo, no login shell and no home directory
+  # (asplanned gives it a fresh, empty one for each run).
+  sudo useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin --comment "$marker" "$user"
 fi
+# The lock asplanned takes so two runs, started by any OS user, can't share
+# the user at once. Owned by root so no user can replace it.
+sudo install -d -o root -g root -m 755 /run/asplanned
+sudo install -o root -g root -m 644 /dev/null "/run/asplanned/$user.lock"
 # The runner's home (and the workspace inside it) is closed to that user.
 sudo chmod 700 "$HOME"
 # Cloud metadata endpoints are refused for the user: EC2's (IPv4 and IPv6),
@@ -51,8 +56,8 @@ sudo ip6tables -C OUTPUT -m owner --uid-owner "$user" -d fd00:ec2::254 -j REJECT
 if sudo -n -u "$user" cat "/proc/$$/environ" >/dev/null 2>&1; then
   echo "run-as-setup.sh: $user can read the runner's environment" >&2; exit 1
 fi
-if sudo -n -u "$user" sudo -n true 2>/dev/null; then
-  echo "run-as-setup.sh: $user can use sudo" >&2; exit 1
+if ! LC_ALL=C sudo -n -l -U "$user" 2>&1 | grep -q "User $user is not allowed to run sudo"; then
+  echo "run-as-setup.sh: $user has sudo rules (sudo -l -U $user)" >&2; exit 1
 fi
 if command -v curl >/dev/null; then
   for url in "http://169.254.169.254/metadata/instance?api-version=2021-02-01" "http://168.63.129.16/?comp=versions"; do

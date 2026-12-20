@@ -229,13 +229,13 @@ func checkSameUser(goos, runAs string, allowSame bool) error {
 //
 // The revocation probe gets its own statement, first, so it lands in the
 // first policy, which is deleted last. Every write statement is limited to
-// the plan's region and us-east-1 (where IAM and other global services are
-// called): the events check reads only those two regions, so writes
-// anywhere else are refused instead of going unseen.
-func sessionDocs(doc policy.Document, region string) ([]policy.Document, error) {
+// the plan's region and the partition's global region (where IAM and other
+// global services are called): the events check reads only those two
+// regions, so writes anywhere else are refused instead of going unseen.
+func sessionDocs(doc policy.Document, partition, region string) ([]policy.Document, error) {
 	regions := []string{region}
-	if region != "us-east-1" {
-		regions = append(regions, "us-east-1")
+	if g := globalRegion(partition); region != g {
+		regions = append(regions, g)
 	}
 	d := policy.Document{Version: doc.Version}
 	d.Statement = append(d.Statement, policy.Statement{Sid: "Probe", Effect: "Allow", Action: runner.ProbeAction, Resource: "*"})
@@ -254,6 +254,33 @@ func sessionDocs(doc policy.Document, region string) ([]policy.Document, error) 
 		d.Statement = append(d.Statement, st)
 	}
 	return policy.Split(d)
+}
+
+// globalRegion is where a partition's global services (IAM, STS's global
+// endpoint, CloudFront, Route 53) are called and log to CloudTrail.
+func globalRegion(partition string) string {
+	switch partition {
+	case "aws-cn":
+		return "cn-north-1"
+	case "aws-us-gov":
+		return "us-gov-west-1"
+	case "aws-iso":
+		return "us-iso-east-1"
+	case "aws-iso-b":
+		return "us-isob-east-1"
+	}
+	return "us-east-1"
+}
+
+// revokeOnSignals returns a Revoker that calls del, revoking on Ctrl-C or
+// SIGTERM after signalGrace whether or not the command has exited, or at
+// once on a second signal. Call stop when the run no longer needs it.
+func revokeOnSignals(del func(context.Context) error) (rv *runner.Revoker, stop func()) {
+	sig := make(chan os.Signal, 2)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+	rv = runner.NewRevoker(del)
+	stopWatch := rv.OnSignals(sig, signalGrace, func(m string) { fmt.Fprintln(os.Stderr, "asplanned:", m) })
+	return rv, func() { stopWatch(); signal.Stop(sig) }
 }
 
 func cmdExec(args []string) error {
@@ -324,7 +351,7 @@ func cmdExec(args []string) error {
 		as = runner.FromWebIdentity{Role: o.role, Region: o.region, RunID: runID, Token: runner.FileToken(o.tokenFile)}
 	}
 
-	parts, err := sessionDocs(doc, o.region)
+	parts, err := sessionDocs(doc, partition, o.region)
 	if err != nil {
 		return err
 	}
@@ -338,17 +365,13 @@ func cmdExec(args []string) error {
 	// wait for Terraform for long: if the runner kills asplanned before a
 	// command that ignores signals has exited, the credentials must already
 	// be revoked.
-	sig := make(chan os.Signal, 2)
-	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
-	defer signal.Stop(sig)
 	tp, err := runner.CreateTempPolicies(ctx, as.Base, runID, docs)
-	rv := runner.NewRevoker(func(ctx context.Context) error {
+	rv, stopWatch := revokeOnSignals(func(ctx context.Context) error {
 		if err := tp.Delete(ctx); err != nil {
 			return fmt.Errorf("revoking the scoped credentials failed, so they stay valid until they expire (at most %s): %w", o.duration, err)
 		}
 		return nil
 	})
-	stopWatch := rv.OnSignals(sig, signalGrace, func(m string) { fmt.Fprintln(os.Stderr, "asplanned:", m) })
 	defer stopWatch()
 	defer func() {
 		if err := rv.Revoke(); err != nil {
@@ -392,7 +415,7 @@ func cmdExec(args []string) error {
 	}
 	errs := []error{runErr, revErr, checkIAM(ctx, o.region, as, res.IAM), sc.finish(ctx)}
 	if o.verifyEvents {
-		errs = append(errs, checkEvents(ctx, o.region, as, creds.AccessKeyID, sessionStart, marker, doc, verify.PlanIdentifiers(p)))
+		errs = append(errs, checkEvents(ctx, partition, o.region, as, creds.AccessKeyID, sessionStart, marker, doc, verify.PlanIdentifiers(p)))
 	}
 	errs = append(errs, tp.Recheck(context.Background()))
 	return errors.Join(errs...)
