@@ -192,7 +192,7 @@ func (c ctx) fillType(typ string, own bool) []string {
 }
 
 func (c ctx) lookup(key string) (string, bool) {
-	v, ok := c.p.Resolve(c.rc, c.op, key, c.derive)
+	v, ok := c.resolve(key)
 	if !ok || policySafe(key, v) != nil {
 		return "", false
 	}
@@ -331,6 +331,9 @@ func globMatch(p, s string) bool {
 // known values, for following references to .arn of types without an
 // arnBuilder.
 func genericARN(m tfplan.ResourceChange, t Target) (string, bool) {
+	if strings.HasPrefix(m.Type, "aws_default_") {
+		return "", false
+	}
 	e, ok := pikeTable()[m.Type]
 	if !ok {
 		return "", false

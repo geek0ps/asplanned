@@ -383,7 +383,7 @@ func (c ctx) roleARNs() []string {
 		if !strings.Contains(k, "role") {
 			continue
 		}
-		if v, ok := c.p.Resolve(c.rc, c.op, k, c.derive); ok && strings.HasPrefix(v, "arn:") && strings.Contains(v, ":role/") && policySafe(k, v) == nil {
+		if v, ok := c.resolve(k); ok && strings.HasPrefix(v, "arn:") && strings.Contains(v, ":role/") && policySafe(k, v) == nil {
 			seen[v] = true
 		}
 	}
@@ -421,7 +421,7 @@ func (c ctx) need(key string) (string, error) {
 // needRaw is need without the wildcard check, for values that are escaped
 // before they go into a policy (S3 object keys).
 func (c ctx) needRaw(key string) (string, error) {
-	v, ok := c.p.Resolve(c.rc, c.op, key, c.derive)
+	v, ok := c.resolve(key)
 	if !ok {
 		return "", &unknownError{key: key}
 	}
@@ -500,8 +500,11 @@ var idAttrs = map[string]string{
 // derive works out attributes of a resource created in the same plan, so
 // references like aws_s3_bucket.b.id or aws_iam_role.r.arn can be followed.
 func (c ctx) derive(m tfplan.ResourceChange, attr string) (string, bool) {
-	if v, ok := m.Value(tfplan.OpCreate, attr); ok {
-		return v, true
+	// Only a new resource's own identity: never another attribute (a decoy
+	// such as an SSM parameter's value could name anything), and never an
+	// adopted default, which is an existing resource.
+	if strings.HasPrefix(m.Type, "aws_default_") {
+		return "", false
 	}
 	switch attr {
 	case "id", "url":
@@ -518,9 +521,43 @@ func (c ctx) derive(m tfplan.ResourceChange, attr string) (string, bool) {
 			return b(m, c.t)
 		}
 		return genericARN(m, c.t)
+	default:
+		if idAttrs[m.Type] == attr || (attr == "name" && arnBuilders[m.Type] != nil) {
+			return m.Value(tfplan.OpCreate, attr)
+		}
 	}
 	return "", false
 }
+
+// resolve is Resolve for key, with references checked by kind.
+func (c ctx) resolve(key string) (string, bool) {
+	return c.p.Resolve(c.rc, c.op, key, kindChecked(key, c.derive))
+}
+
+// kindChecked lets d follow a reference for key only to a resource of the
+// kind key names: role to an aws_iam_role, route_table_id to an
+// aws_route_table. An ARN names its own kind, so it may come from any type;
+// a name or id from another kind could equal an existing resource's name.
+func kindChecked(key string, d tfplan.Deriver) tfplan.Deriver {
+	return func(m tfplan.ResourceChange, attr string) (string, bool) {
+		if attr != "arn" && !kindMatches(key, m.Type) {
+			return "", false
+		}
+		return d(m, attr)
+	}
+}
+
+func kindMatches(key, typ string) bool {
+	noun := key
+	for _, suf := range []string{"_ids", "_id", "_name", "_arn", "_url", "_identifier"} {
+		noun = strings.TrimSuffix(noun, suf)
+	}
+	if noun == "" || noun == "name" || noun == "id" {
+		return false
+	}
+	return typ == "aws_"+noun || strings.HasSuffix(typ, "_"+noun)
+}
+
 
 // arnBuilders build a planned resource's ARN from its known name, for
 // following references to .arn.

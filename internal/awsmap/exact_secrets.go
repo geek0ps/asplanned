@@ -60,7 +60,7 @@ func secretRef(c ctx, key string) (arns []string, created bool, err error) {
 		}
 		return c.derive(m, attr)
 	}
-	v, ok := c.p.Resolve(c.rc, c.op, key, derive)
+	v, ok := c.p.Resolve(c.rc, c.op, key, kindChecked(key, derive))
 	if !ok {
 		_, err := c.need(key)
 		return nil, false, err

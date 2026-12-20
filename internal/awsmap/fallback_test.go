@@ -107,3 +107,27 @@ func TestFallbackAllowListOnly(t *testing.T) {
 		}
 	}
 }
+
+// The review's decoy: role = trimsuffix("${aws_ssm_parameter.d.value}${random}", random)
+// with the parameter's value "admin-role". Neither another attribute nor a
+// name of another kind may be followed.
+func TestNoDecoyReferences(t *testing.T) {
+	for name, ref := range map[string]string{
+		"ssm value":  `"aws_ssm_parameter.d.value","aws_ssm_parameter.d"`,
+		"table name": `"aws_dynamodb_table.d.name","aws_dynamodb_table.d"`,
+	} {
+		p := parse(t, `{"format_version":"1.2","resource_changes":[
+		 {"address":"aws_ssm_parameter.d","mode":"managed","type":"aws_ssm_parameter","name":"d","provider_name":"registry.terraform.io/hashicorp/aws","change":{"actions":["create"],"after":{"name":"decoy","type":"String","value":"admin-role"}}},
+		 {"address":"aws_dynamodb_table.d","mode":"managed","type":"aws_dynamodb_table","name":"d","provider_name":"registry.terraform.io/hashicorp/aws","change":{"actions":["create"],"after":{"name":"admin-role","hash_key":"k"}}},
+		 {"address":"aws_iam_role_policy.x","mode":"managed","type":"aws_iam_role_policy","name":"x","provider_name":"registry.terraform.io/hashicorp/aws","change":{"actions":["create"],"after":{"name":"p","policy":"{}"},"after_unknown":{"role":true}}}],
+		 "configuration":{"root_module":{"resources":[{"address":"aws_iam_role_policy.x","expressions":{"role":{"references":[`+ref+`,"random_pet.p.id","random_pet.p"]}}}]}}}`)
+		r := Map(p, target)
+		for _, g := range r.Grants {
+			for _, res := range g.Resources {
+				if strings.Contains(res, "role/admin-role") {
+					t.Errorf("%s: granted %v on %s", name, g.Actions, res)
+				}
+			}
+		}
+	}
+}

@@ -54,7 +54,7 @@ const uniqueSuffixLen = 26
 // by one ? for each character Terraform adds: only names Terraform could
 // generate from that prefix match.
 func (c ctx) nameOrPrefix(nameKey, prefixKey string) (string, error) {
-	if v, ok := c.p.Resolve(c.rc, c.op, nameKey, c.derive); ok {
+	if v, ok := c.resolve(nameKey); ok {
 		return v, policySafe(nameKey, v)
 	}
 	if c.op == tfplan.OpCreate && prefixKey != "" && c.rc.Change.AfterUnknown[prefixKey] != true {
@@ -434,7 +434,7 @@ var keyID = regexp.MustCompile(`^(mrk-)?[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[
 // isn't known at plan time (one created in the same plan), or an alias, is
 // refused: asplanned can't tell which key it is.
 func (c ctx) customerKeyGrant(k, a string, acts []string) (Grant, error) {
-	v, ok := c.p.Resolve(c.rc, c.op, k, c.derive)
+	v, ok := c.resolve(k)
 	if !ok {
 		return Grant{}, fmt.Errorf("uses a customer KMS key in %q that isn't known until apply (a key created in the same plan, for example), so asplanned can't limit %s to it; create the key in an earlier apply and use its ARN", k, a)
 	}
