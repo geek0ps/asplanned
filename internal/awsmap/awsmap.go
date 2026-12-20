@@ -153,6 +153,23 @@ func Map(p *tfplan.Plan, t Target) Result {
 			continue
 		}
 		generic := func(op tfplan.Op) bool {
+			if gs, rd, tier, handled, err := (ctx{p, rc, op, t}).adoptedDefault(); handled {
+				if err != nil {
+					res.Problems = append(res.Problems, Problem{rc.Address, err.Error()})
+					return false
+				}
+				res.Grants = append(res.Grants, gs...)
+				for _, a := range rd {
+					reads[a] = true
+				}
+				if prev, seen := res.Tiers[rc.Address]; !seen || prev == TierExact {
+					res.Tiers[rc.Address] = tier
+				}
+				if op == tfplan.OpDelete {
+					res.Notes = append(res.Notes, Problem{rc.Address, "destroying it only removes it from Terraform state, so it needs no AWS permissions"})
+				}
+				return true
+			}
 			acts, ok := pikeActions(rc, op)
 			if !ok {
 				res.Problems = append(res.Problems, Problem{rc.Address, fmt.Sprintf("resource type %s is not supported yet", rc.Type)})

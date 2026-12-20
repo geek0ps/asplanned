@@ -292,6 +292,7 @@
   allow ec2:CreateRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*
   allow ec2:CreateRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*
   allow ec2:CreateRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*
+  allow ec2:CreateRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*
   allow ec2:CreateRouteTable on arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
   allow ec2:CreateRouteTable on arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
   allow ec2:CreateRouteTable on arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
@@ -299,7 +300,6 @@
   allow ec2:CreateSubnet on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
   allow ec2:CreateSubnet on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
   allow ec2:CreateSubnet on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
-  allow ec2:CreateTags on *
   allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
   allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
   allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
@@ -307,6 +307,7 @@
   allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:network-acl/*
+  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:route-table/*
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
@@ -318,6 +319,7 @@
   allow ec2:DeleteRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*
   allow ec2:DeleteRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*
   allow ec2:DeleteRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*
+  allow ec2:DeleteRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*
   allow ec2:DeleteRouteTable on arn:aws:ec2:eu-west-1:111122223333:route-table/*
   allow ec2:DeleteRouteTable on arn:aws:ec2:eu-west-1:111122223333:route-table/*
   allow ec2:DeleteRouteTable on arn:aws:ec2:eu-west-1:111122223333:route-table/*
@@ -325,7 +327,6 @@
   allow ec2:DeleteSubnet on arn:aws:ec2:eu-west-1:111122223333:subnet/*
   allow ec2:DeleteSubnet on arn:aws:ec2:eu-west-1:111122223333:subnet/*
   allow ec2:DeleteSubnet on arn:aws:ec2:eu-west-1:111122223333:subnet/*
-  allow ec2:DeleteTags on *
   allow ec2:DeleteTags on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
   allow ec2:DeleteTags on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
   allow ec2:DeleteTags on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
@@ -333,11 +334,13 @@
   allow ec2:DeleteTags on arn:aws:ec2::111122223333:ipam-pool/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
   allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
   allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:network-acl/*
+  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:route-table/*
   allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
   allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
   allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:vpc/*
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/*,arn:aws:ec2:eu-west-1:111122223333:security-group/*
+  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:security-group/*
   allow ec2:DeleteVPC on arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:DisableVgwRoutePropagation on arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:vpn-gateway/*
   allow ec2:DisassociateRouteTable on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/*,arn:aws:ec2:eu-west-1:111122223333:ipv4pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpn-gateway/*
   allow ec2:DisassociateRouteTable on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/*,arn:aws:ec2:eu-west-1:111122223333:ipv4pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpn-gateway/*
   allow ec2:DisassociateRouteTable on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/*,arn:aws:ec2:eu-west-1:111122223333:ipv4pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpn-gateway/*
@@ -346,12 +349,16 @@
   allow ec2:DisassociateSubnetCidrBlock on arn:aws:ec2:eu-west-1:111122223333:subnet/*
   allow ec2:DisassociateSubnetCidrBlock on arn:aws:ec2:eu-west-1:111122223333:subnet/*
   allow ec2:DisassociateSubnetCidrBlock on arn:aws:ec2:eu-west-1:111122223333:subnet/*
+  allow ec2:EnableVgwRoutePropagation on arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:vpn-gateway/*
   allow ec2:ModifySubnetAttribute on arn:aws:ec2:eu-west-1:111122223333:subnet/*
   allow ec2:ModifySubnetAttribute on arn:aws:ec2:eu-west-1:111122223333:subnet/*
   allow ec2:ModifySubnetAttribute on arn:aws:ec2:eu-west-1:111122223333:subnet/*
   allow ec2:ModifySubnetAttribute on arn:aws:ec2:eu-west-1:111122223333:subnet/*
   allow ec2:ModifyVpcAttribute on arn:aws:ec2:eu-west-1:111122223333:vpc/*
   allow ec2:ModifyVpcTenancy on arn:aws:ec2:eu-west-1:111122223333:vpc/*
+  allow ec2:ReplaceNetworkAclAssociation on arn:aws:ec2:eu-west-1:111122223333:network-acl/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*
+  allow ec2:ReplaceNetworkAclEntry on arn:aws:ec2:eu-west-1:111122223333:network-acl/*
+  allow ec2:ReplaceRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*
   allow ec2:ReplaceRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*
   allow ec2:ReplaceRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*
   allow ec2:ReplaceRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/*
@@ -362,10 +369,9 @@
   allow ec2:ReplaceRouteTableAssociation on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/*,arn:aws:ec2:eu-west-1:111122223333:ipv4pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/*,arn:aws:ec2:eu-west-1:111122223333:route-table/*,arn:aws:ec2:eu-west-1:111122223333:subnet/*,arn:aws:ec2:eu-west-1:111122223333:vpn-gateway/*
   allow ec2:RevokeSecurityGroupEgress on arn:aws:ec2:eu-west-1:111122223333:security-group/*
   allow ec2:RevokeSecurityGroupIngress on arn:aws:ec2:eu-west-1:111122223333:security-group/*
+  allow ec2:UpdateSecurityGroupRuleDescriptionsEgress on arn:aws:ec2:eu-west-1:111122223333:security-group/*
+  allow ec2:UpdateSecurityGroupRuleDescriptionsIngress on arn:aws:ec2:eu-west-1:111122223333:security-group/*
 == vpc (tag)
-  tagged        module.vpc.aws_default_network_acl.this[0]
-  tagged        module.vpc.aws_default_route_table.default[0]
-  tagged        module.vpc.aws_default_security_group.this[0]
   tagged        module.vpc.aws_internet_gateway.this[0]
   tagged        module.vpc.aws_route.public_internet_gateway[0]
   tagged        module.vpc.aws_route_table.private[0]
@@ -380,6 +386,9 @@
   tagged        module.vpc.aws_subnet.public[0]
   tagged        module.vpc.aws_subnet.public[1]
   tagged        module.vpc.aws_vpc.this[0]
+  REFUSED       module.vpc.aws_default_network_acl.this[0]: it adopts the default network-acl of a VPC that doesn't exist yet, so asplanned can't limit it by tag before it has one; apply the VPC first (terraform apply -target=<the VPC>), or stop managing the default network-acl in Terraform
+  REFUSED       module.vpc.aws_default_route_table.default[0]: it adopts the default route-table of a VPC that doesn't exist yet, so asplanned can't limit it by tag before it has one; apply the VPC first (terraform apply -target=<the VPC>), or stop managing the default route-table in Terraform
+  REFUSED       module.vpc.aws_default_security_group.this[0]: it adopts the default security-group of a VPC that doesn't exist yet, so asplanned can't limit it by tag before it has one; apply the VPC first (terraform apply -target=<the VPC>), or stop managing the default security-group in Terraform
   allow ec2:AssociateRouteTable on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:AssociateRouteTable on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:AssociateRouteTable on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
@@ -410,12 +419,7 @@
   allow ec2:AssociateSubnetCidrBlock on arn:aws:ec2:eu-west-1:111122223333:subnet/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:AttachInternetGateway on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:AttachInternetGateway on arn:aws:ec2:eu-west-1:111122223333:vpc/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:AuthorizeSecurityGroupEgress on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/*
-  allow ec2:AuthorizeSecurityGroupEgress on arn:aws:ec2:eu-west-1:111122223333:security-group/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:AuthorizeSecurityGroupIngress on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/*
-  allow ec2:AuthorizeSecurityGroupIngress on arn:aws:ec2:eu-west-1:111122223333:security-group/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:CreateInternetGateway on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/* if {"StringEquals":{"aws:RequestTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateNetworkAclEntry on arn:aws:ec2:eu-west-1:111122223333:network-acl/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:CreateRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:CreateRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:CreateRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
@@ -438,9 +442,6 @@
   allow ec2:CreateSubnet on arn:aws:ec2:eu-west-1:111122223333:vpc/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:CreateSubnet on arn:aws:ec2:eu-west-1:111122223333:vpc/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:CreateSubnet on arn:aws:ec2:eu-west-1:111122223333:vpc/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam-external-resource-verification-token/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam-internet-registry-association/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam-policy/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam-pool/* if {"StringEquals":{"aws:RequestTag/asplanned-coverage-run":["fixt00"]},"StringEqualsIgnoreCase":{"ec2:CreateAction":["CreateSubnet"]}}
   allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam-pool/* if {"StringEquals":{"aws:RequestTag/asplanned-coverage-run":["fixt00"]},"StringEqualsIgnoreCase":{"ec2:CreateAction":["CreateSubnet"]}}
   allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam-pool/* if {"StringEquals":{"aws:RequestTag/asplanned-coverage-run":["fixt00"]},"StringEqualsIgnoreCase":{"ec2:CreateAction":["CreateSubnet"]}}
@@ -451,91 +452,16 @@
   allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam-pool/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam-pool/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam-pool/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam-pool/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam-prefix-list-resolver-target/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam-prefix-list-resolver/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam-resource-discovery-association/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam-resource-discovery/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam-scope/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2::111122223333:ipam/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:application-status-check/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:capacity-block/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:capacity-manager-data-export/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:capacity-reservation-cancellation-quote/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:capacity-reservation-fleet/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:capacity-reservation/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:carrier-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:client-vpn-endpoint/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:coip-pool/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:customer-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:declarative-policies-report/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:dedicated-host/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:dhcp-options/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:egress-only-internet-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:elastic-gpu/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:elastic-ip/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:export-image-task/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:export-instance-task/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:fleet/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:fpga-image/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:host-reservation/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:image-usage-report/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:import-image-task/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:import-snapshot-task/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:instance-connect-endpoint/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:instance-event-window/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:instance/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/* if {"StringEquals":{"aws:RequestTag/asplanned-coverage-run":["fixt00"]},"StringEqualsIgnoreCase":{"ec2:CreateAction":["CreateInternetGateway"]}}
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:ipam-pool-allocation/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:ipv4pool-ec2/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/* if {"StringEquals":{"aws:RequestTag/asplanned-coverage-run":["fixt00"]},"StringEqualsIgnoreCase":{"ec2:CreateAction":["CreateVPC"]}}
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:key-pair/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:launch-template/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:local-gateway-route-table-virtual-interface-group-association/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:local-gateway-route-table-vpc-association/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:local-gateway-route-table/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:local-gateway-virtual-interface-group/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:local-gateway-virtual-interface/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:local-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:natgateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:network-acl/* if {"StringEquals":{"aws:RequestTag/asplanned-coverage-run":["fixt00"]},"StringEqualsIgnoreCase":{"ec2:CreateAction":["CreateNetworkAclEntry"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:network-acl/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:network-acl/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:network-insights-access-scope-analysis/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:network-insights-access-scope/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:network-insights-analysis/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:network-insights-path/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:network-interface/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:placement-group/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:prefix-list/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:replace-root-volume-task/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:reserved-instances/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:route-server-endpoint/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:route-server-peer/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:route-server/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:route-table/* if {"StringEquals":{"aws:RequestTag/asplanned-coverage-run":["fixt00"]},"StringEqualsIgnoreCase":{"ec2:CreateAction":["CreateRoute","CreateRouteTable"]}}
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:route-table/* if {"StringEquals":{"aws:RequestTag/asplanned-coverage-run":["fixt00"]},"StringEqualsIgnoreCase":{"ec2:CreateAction":["CreateRoute","CreateRouteTable"]}}
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:route-table/* if {"StringEquals":{"aws:RequestTag/asplanned-coverage-run":["fixt00"]},"StringEqualsIgnoreCase":{"ec2:CreateAction":["CreateRoute","CreateRouteTable"]}}
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:route-table/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:route-table/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:route-table/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:route-table/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:secondary-interface/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:secondary-network/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:secondary-subnet/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/* if {"StringEquals":{"aws:RequestTag/asplanned-coverage-run":["fixt00"]},"StringEqualsIgnoreCase":{"ec2:CreateAction":["AuthorizeSecurityGroupEgress","AuthorizeSecurityGroupIngress"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:security-group/* if {"StringEquals":{"aws:RequestTag/asplanned-coverage-run":["fixt00"]},"StringEqualsIgnoreCase":{"ec2:CreateAction":["AuthorizeSecurityGroupEgress","AuthorizeSecurityGroupIngress"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:security-group/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:security-group/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:spot-fleet-request/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:spot-instances-request/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:subnet-cidr-reservation/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:subnet/* if {"StringEquals":{"aws:RequestTag/asplanned-coverage-run":["fixt00"]},"StringEqualsIgnoreCase":{"ec2:CreateAction":["CreateSubnet"]}}
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:subnet/* if {"StringEquals":{"aws:RequestTag/asplanned-coverage-run":["fixt00"]},"StringEqualsIgnoreCase":{"ec2:CreateAction":["CreateSubnet"]}}
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:subnet/* if {"StringEquals":{"aws:RequestTag/asplanned-coverage-run":["fixt00"]},"StringEqualsIgnoreCase":{"ec2:CreateAction":["CreateSubnet"]}}
@@ -544,34 +470,6 @@
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:subnet/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:subnet/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:subnet/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:subnet/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:traffic-mirror-filter-rule/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:traffic-mirror-filter/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:traffic-mirror-session/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:traffic-mirror-target/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:transit-gateway-attachment/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:transit-gateway-connect-peer/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:transit-gateway-metering-policy/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:transit-gateway-multicast-domain/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:transit-gateway-policy-table/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:transit-gateway-route-table-announcement/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:transit-gateway-route-table/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:transit-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:verified-access-endpoint-target/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:verified-access-endpoint/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:verified-access-group/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:verified-access-instance/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:verified-access-policy/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:verified-access-trust-provider/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:volume/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:vpc-block-public-access-exclusion/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:vpc-encryption-control/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:vpc-endpoint-connection/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:vpc-endpoint-service-permission/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:vpc-endpoint-service/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:vpc-endpoint/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:vpc-flow-log/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:vpc-peering-connection/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:vpc/* if {"StringEquals":{"aws:RequestTag/asplanned-coverage-run":["fixt00"]},"StringEqualsIgnoreCase":{"ec2:CreateAction":["CreateInternetGateway"]}}
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:vpc/* if {"StringEquals":{"aws:RequestTag/asplanned-coverage-run":["fixt00"]},"StringEqualsIgnoreCase":{"ec2:CreateAction":["CreateRoute","CreateRouteTable"]}}
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:vpc/* if {"StringEquals":{"aws:RequestTag/asplanned-coverage-run":["fixt00"]},"StringEqualsIgnoreCase":{"ec2:CreateAction":["CreateRoute","CreateRouteTable"]}}
@@ -590,17 +488,10 @@
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:vpc/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:vpc/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:vpc/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:vpc/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:vpn-concentrator/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:vpn-connection/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1:111122223333:vpn-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1::image/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:CreateTags on arn:aws:ec2:eu-west-1::snapshot/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:CreateVPC on arn:aws:ec2::111122223333:ipam-pool/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:CreateVPC on arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:CreateVPC on arn:aws:ec2:eu-west-1:111122223333:vpc/* if {"StringEquals":{"aws:RequestTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteInternetGateway on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteNetworkAclEntry on arn:aws:ec2:eu-west-1:111122223333:network-acl/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteRoute on arn:aws:ec2:eu-west-1:111122223333:route-table/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
@@ -612,123 +503,20 @@
   allow ec2:DeleteSubnet on arn:aws:ec2:eu-west-1:111122223333:subnet/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteSubnet on arn:aws:ec2:eu-west-1:111122223333:subnet/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteSubnet on arn:aws:ec2:eu-west-1:111122223333:subnet/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2::111122223333:ipam-external-resource-verification-token/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2::111122223333:ipam-internet-registry-association/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2::111122223333:ipam-policy/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteTags on arn:aws:ec2::111122223333:ipam-pool/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteTags on arn:aws:ec2::111122223333:ipam-pool/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteTags on arn:aws:ec2::111122223333:ipam-pool/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteTags on arn:aws:ec2::111122223333:ipam-pool/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteTags on arn:aws:ec2::111122223333:ipam-pool/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2::111122223333:ipam-pool/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2::111122223333:ipam-prefix-list-resolver-target/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2::111122223333:ipam-prefix-list-resolver/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2::111122223333:ipam-resource-discovery-association/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2::111122223333:ipam-resource-discovery/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2::111122223333:ipam-scope/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2::111122223333:ipam/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:application-status-check/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:capacity-block/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:capacity-manager-data-export/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:capacity-reservation-cancellation-quote/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:capacity-reservation-fleet/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:capacity-reservation/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:carrier-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:client-vpn-endpoint/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:coip-pool/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:customer-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:declarative-policies-report/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:dedicated-host/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:dhcp-options/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:egress-only-internet-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:elastic-gpu/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:elastic-ip/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:export-image-task/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:export-instance-task/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:fleet/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:fpga-image/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:host-reservation/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:image-usage-report/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:import-image-task/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:import-snapshot-task/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:instance-connect-endpoint/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:instance-event-window/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:instance/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:ipam-pool-allocation/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:ipv4pool-ec2/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:ipv6pool-ec2/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:key-pair/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:launch-template/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:local-gateway-route-table-virtual-interface-group-association/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:local-gateway-route-table-vpc-association/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:local-gateway-route-table/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:local-gateway-virtual-interface-group/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:local-gateway-virtual-interface/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:local-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:natgateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:network-acl/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:network-acl/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:network-insights-access-scope-analysis/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:network-insights-access-scope/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:network-insights-analysis/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:network-insights-path/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:network-interface/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:placement-group/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:prefix-list/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:replace-root-volume-task/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:reserved-instances/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:route-server-endpoint/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:route-server-peer/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:route-server/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:route-table/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:route-table/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:route-table/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:route-table/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:secondary-interface/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:secondary-network/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:secondary-subnet/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:security-group-rule/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:security-group/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:security-group/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:spot-fleet-request/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:spot-instances-request/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:subnet-cidr-reservation/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:subnet/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:subnet/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:subnet/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:subnet/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:subnet/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:traffic-mirror-filter-rule/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:traffic-mirror-filter/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:traffic-mirror-session/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:traffic-mirror-target/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:transit-gateway-attachment/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:transit-gateway-connect-peer/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:transit-gateway-metering-policy/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:transit-gateway-multicast-domain/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:transit-gateway-policy-table/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:transit-gateway-route-table-announcement/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:transit-gateway-route-table/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:transit-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:verified-access-endpoint-target/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:verified-access-endpoint/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:verified-access-group/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:verified-access-instance/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:verified-access-policy/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:verified-access-trust-provider/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:volume/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:vpc-block-public-access-exclusion/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:vpc-encryption-control/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:vpc-endpoint-connection/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:vpc-endpoint-service-permission/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:vpc-endpoint-service/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:vpc-endpoint/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:vpc-flow-log/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:vpc-peering-connection/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:vpc/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:vpc/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:vpc/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
@@ -738,12 +526,6 @@
   allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:vpc/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:vpc/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:vpc/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:vpc/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:vpn-concentrator/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:vpn-connection/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1:111122223333:vpn-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1::image/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:DeleteTags on arn:aws:ec2:eu-west-1::snapshot/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DeleteVPC on arn:aws:ec2:eu-west-1:111122223333:vpc/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DisassociateRouteTable on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:DisassociateRouteTable on arn:aws:ec2:eu-west-1:111122223333:internet-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
@@ -807,5 +589,3 @@
   allow ec2:ReplaceRouteTableAssociation on arn:aws:ec2:eu-west-1:111122223333:vpn-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:ReplaceRouteTableAssociation on arn:aws:ec2:eu-west-1:111122223333:vpn-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow ec2:ReplaceRouteTableAssociation on arn:aws:ec2:eu-west-1:111122223333:vpn-gateway/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:RevokeSecurityGroupEgress on arn:aws:ec2:eu-west-1:111122223333:security-group/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
-  allow ec2:RevokeSecurityGroupIngress on arn:aws:ec2:eu-west-1:111122223333:security-group/* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
