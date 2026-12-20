@@ -152,74 +152,101 @@ func Map(p *tfplan.Plan, t Target) Result {
 			res.Problems = append(res.Problems, Problem{rc.Address, fmt.Sprintf("resource type %s can change who has access or turn off logging, so it must be mapped to exact ARNs, and it isn't yet", rc.Type)})
 			continue
 		}
-		for _, op := range ops {
-			if !exact {
-				acts, ok := pikeActions(rc, op)
-				if !ok {
-					res.Problems = append(res.Problems, Problem{rc.Address, fmt.Sprintf("resource type %s is not supported yet", rc.Type)})
-					break
-				}
-				var writes []string
-				passRole := false
-				for _, a := range acts {
-					switch {
-					case IsRead(a):
-						reads[a] = true
-					case a == "iam:PassRole":
-						passRole = true
-					case guarded(a):
-						if k := customerKey(rc, op); k != "" && strings.HasPrefix(a, "kms:") && !strings.HasPrefix(a, "kms:Describe") && !strings.HasPrefix(a, "kms:List") {
-							res.Problems = append(res.Problems, Problem{rc.Address, fmt.Sprintf("uses the customer KMS key in %q, and asplanned doesn't grant %s for it yet", k, a)})
-							break
-						}
-						res.Notes = append(res.Notes, Problem{rc.Address, "left out " + a + " (never allowed on any resource)"})
-					default:
-						writes = append(writes, a)
-					}
-				}
-				var wg []Grant
-				if len(writes) > 0 && t.Tag.set() {
-					if err := checkTag(rc, op, t.Tag); err != nil {
-						res.Problems = append(res.Problems, Problem{rc.Address, err.Error()})
+		generic := func(op tfplan.Op) bool {
+			acts, ok := pikeActions(rc, op)
+			if !ok {
+				res.Problems = append(res.Problems, Problem{rc.Address, fmt.Sprintf("resource type %s is not supported yet", rc.Type)})
+				return false
+			}
+			var writes []string
+			passRole := false
+			for _, a := range acts {
+				switch {
+				case IsRead(a):
+					reads[a] = true
+				case a == "iam:PassRole":
+					passRole = true
+				case guarded(a):
+					if k := customerKey(rc, op); k != "" && strings.HasPrefix(a, "kms:") && !strings.HasPrefix(a, "kms:Describe") && !strings.HasPrefix(a, "kms:List") {
+						res.Problems = append(res.Problems, Problem{rc.Address, fmt.Sprintf("uses the customer KMS key in %q, and asplanned doesn't grant %s for it yet", k, a)})
 						break
 					}
-					gs, notes := tagGrants(writes, t)
-					wg = gs
-					for _, n := range notes {
-						res.Notes = append(res.Notes, Problem{rc.Address, n})
-					}
-				} else if len(writes) > 0 {
-					wg = []Grant{{Actions: writes, Resources: []string{"*"}}}
+					res.Notes = append(res.Notes, Problem{rc.Address, "left out " + a + " (never allowed on any resource)"})
+				default:
+					writes = append(writes, a)
 				}
-				allExact := false
-				if genericNarrowing {
-					wg, allExact = ctx{p, rc, op, t}.narrow(wg, writes)
+			}
+			var wg []Grant
+			if len(writes) > 0 && t.Tag.set() {
+				if err := checkTag(rc, op, t.Tag); err != nil {
+					res.Problems = append(res.Problems, Problem{rc.Address, err.Error()})
+					return false
 				}
-				res.Grants = append(res.Grants, wg...)
-				if passRole && op != tfplan.OpDelete {
-					roles := ctx{p, rc, op, t}.roleARNs()
-					if len(roles) == 0 {
-						res.Notes = append(res.Notes, Problem{rc.Address, "left out iam:PassRole (no role ARN found in the plan for this resource)"})
-					} else {
-						res.Grants = append(res.Grants, Grant{Actions: []string{"iam:PassRole"}, Resources: roles})
-					}
+				gs, notes := tagGrants(writes, t)
+				wg = gs
+				for _, n := range notes {
+					res.Notes = append(res.Notes, Problem{rc.Address, n})
 				}
-				tier := TierActions
-				if t.Tag.set() {
-					tier = TierTagged
+			} else if len(writes) > 0 {
+				wg = []Grant{{Actions: writes, Resources: []string{"*"}}}
+			}
+			allExact := false
+			if genericNarrowing {
+				wg, allExact = ctx{p, rc, op, t}.narrow(wg, writes)
+			}
+			res.Grants = append(res.Grants, wg...)
+			if passRole && op != tfplan.OpDelete {
+				roles := ctx{p, rc, op, t}.roleARNs()
+				if len(roles) == 0 {
+					res.Notes = append(res.Notes, Problem{rc.Address, "left out iam:PassRole (no role ARN found in the plan for this resource)"})
+				} else {
+					res.Grants = append(res.Grants, Grant{Actions: []string{"iam:PassRole"}, Resources: roles})
 				}
-				if allExact {
-					tier = TierExact
-				}
-				// A replacement is exact only if both of its operations are.
-				if prev, seen := res.Tiers[rc.Address]; !seen || prev == TierExact {
-					res.Tiers[rc.Address] = tier
+			}
+			tier := TierActions
+			if t.Tag.set() {
+				tier = TierTagged
+			}
+			if allExact {
+				tier = TierExact
+			}
+			// A replacement is exact only if both of its operations are.
+			if prev, seen := res.Tiers[rc.Address]; !seen || prev == TierExact {
+				res.Tiers[rc.Address] = tier
+			}
+			return true
+		}
+		for _, op := range ops {
+			if !exact {
+				if !generic(op) {
+					break
 				}
 				continue
 			}
 			c := ctx{p, rc, op, t}
 			arns, err := m.arns(c)
 			if err != nil {
+				var u *unknownError
+				// Only with --tag: then the fallback's writes are limited to
+				// resources carrying the tag, never any resource of the type.
+				if errors.As(err, &u) && !noFallback(rc.Type) && !t.Tag.set() {
+					if _, ok := pikeTable()[rc.Type]; ok {
+						err = fmt.Errorf("%w, or pass --tag to limit it by tag instead", err)
+					}
+				}
+				if errors.As(err, &u) && !noFallback(rc.Type) && t.Tag.set() {
+					if _, ok := pikeTable()[rc.Type]; ok {
+						note := fmt.Sprintf("%q is not known until apply", u.key)
+						if refs := p.Unresolved(rc, u.key); len(refs) > 0 {
+							note += " (it comes from " + strings.Join(refs, ", ") + ")"
+						}
+						res.Notes = append(res.Notes, Problem{rc.Address, note + ", so it is limited by the AWS reference instead of exact ARNs"})
+						if !generic(op) {
+							break
+						}
+						continue
+					}
+				}
 				res.Problems = append(res.Problems, Problem{rc.Address, err.Error()})
 				continue
 			}
@@ -252,7 +279,9 @@ func Map(p *tfplan.Plan, t Target) Result {
 				gs = withBoundary(gs, t.Boundary)
 			}
 			res.Grants = append(res.Grants, gs...)
-			res.Tiers[rc.Address] = TierExact
+			if _, seen := res.Tiers[rc.Address]; !seen {
+				res.Tiers[rc.Address] = TierExact
+			}
 			if op != tfplan.OpDelete {
 				c.expect(&res.IAM, arns)
 			}
@@ -371,7 +400,7 @@ func (c ctx) need(key string) (string, error) {
 func (c ctx) needRaw(key string) (string, error) {
 	v, ok := c.p.Resolve(c.rc, c.op, key, c.derive)
 	if !ok {
-		return "", fmt.Errorf("%q is not known until apply, so asplanned can't scope it; set it to a fixed value, or apply the resources it depends on first", key)
+		return "", &unknownError{key: key}
 	}
 	return v, nil
 }
@@ -403,6 +432,29 @@ func (c ctx) optional(key, def string) string {
 func (c ctx) optionalSafe(key, def string) (string, error) {
 	v := c.optional(key, def)
 	return v, policySafe(key, v)
+}
+
+// unknownError is a mapper's error for a value it needs that isn't known
+// until apply.
+type unknownError struct{ key string }
+
+func (e *unknownError) Error() string {
+	return fmt.Sprintf("%q is not known until apply, so asplanned can't scope it; set it to a fixed value, or apply the resources it depends on first", e.key)
+}
+
+// noFallback reports whether a type must stay refused when an exact mapper
+// can't work out its ARN: types that change who has access (IAM, KMS,
+// resource policies, ACLs, permissions) or turn off logging and auditing.
+func noFallback(typ string) bool {
+	if sensitiveType(typ) {
+		return true
+	}
+	for _, w := range []string{"policy", "permission", "acl", "grant", "access", "ownership", "logging"} {
+		if strings.Contains(typ, w) {
+			return true
+		}
+	}
+	return false
 }
 
 // idAttrs says which attribute holds the id of types whose id is their name.
