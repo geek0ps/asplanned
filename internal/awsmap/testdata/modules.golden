@@ -40,6 +40,8 @@
   allow events:PutTargets on arn:aws:events:eu-west-1:111122223333:rule/asplanned-coverage-ci-fixt00-eventbridge-bus/orders-rule
   allow logs:DeleteDeliverySource on arn:aws:logs:eu-west-1:111122223333:delivery-destination:*,arn:aws:logs:eu-west-1:111122223333:delivery-source:asplanned-coverage-ci-fixt00-eventbridge-bus
   allow logs:PutDeliverySource on arn:aws:logs:eu-west-1:111122223333:delivery-source:asplanned-coverage-ci-fixt00-eventbridge-bus
+  allow logs:TagResource on arn:aws:logs:eu-west-1:111122223333:delivery-destination:*,arn:aws:logs:eu-west-1:111122223333:delivery-source:asplanned-coverage-ci-fixt00-eventbridge-bus
+  allow logs:UntagResource on arn:aws:logs:eu-west-1:111122223333:delivery-destination:*,arn:aws:logs:eu-west-1:111122223333:delivery-source:asplanned-coverage-ci-fixt00-eventbridge-bus
   allow sqs:CreateQueue,sqs:SetQueueAttributes,sqs:TagQueue on arn:aws:sqs:eu-west-1:111122223333:asplanned-coverage-ci-fixt00-eventbridge-evt
 == eventbridge (tag)
   exact         aws_sqs_queue.target
@@ -53,6 +55,10 @@
   allow events:PutTargets on arn:aws:events:eu-west-1:111122223333:rule/asplanned-coverage-ci-fixt00-eventbridge-bus/orders-rule
   allow logs:DeleteDeliverySource on arn:aws:logs:eu-west-1:111122223333:delivery-destination:* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow logs:PutDeliverySource on arn:aws:logs:eu-west-1:111122223333:delivery-source:asplanned-coverage-ci-fixt00-eventbridge-bus if {"StringEquals":{"aws:RequestTag/asplanned-coverage-run":["fixt00"]}}
+  allow logs:TagResource on arn:aws:logs:eu-west-1:111122223333:delivery-destination:* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
+  allow logs:TagResource on arn:aws:logs:eu-west-1:111122223333:delivery-source:asplanned-coverage-ci-fixt00-eventbridge-bus if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
+  allow logs:UntagResource on arn:aws:logs:eu-west-1:111122223333:delivery-destination:* if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
+  allow logs:UntagResource on arn:aws:logs:eu-west-1:111122223333:delivery-source:asplanned-coverage-ci-fixt00-eventbridge-bus if {"StringEquals":{"aws:ResourceTag/asplanned-coverage-run":["fixt00"]}}
   allow sqs:CreateQueue,sqs:SetQueueAttributes,sqs:TagQueue on arn:aws:sqs:eu-west-1:111122223333:asplanned-coverage-ci-fixt00-eventbridge-evt
 == iam (no tag)
   exact         module.policy.aws_iam_policy.policy[0]

@@ -171,6 +171,7 @@ func Map(p *tfplan.Plan, t Target) Result {
 				return true
 			}
 			acts, ok := pikeActions(rc, op)
+			acts = withTagging(rc, op, acts)
 			if !ok {
 				res.Problems = append(res.Problems, Problem{rc.Address, fmt.Sprintf("resource type %s is not supported yet", rc.Type)})
 				return false
@@ -538,6 +539,12 @@ var arnBuilders = map[string]func(m tfplan.ResourceChange, t Target) (string, bo
 
 func eventRuleARN(t Target, bus any, name string) string {
 	b, _ := bus.(string)
+	// event_bus_name may also be the bus's ARN.
+	if strings.HasPrefix(b, "arn:") {
+		if _, n, ok := strings.Cut(b, ":event-bus/"); ok {
+			b = n
+		}
+	}
 	if b == "" || b == "default" {
 		return fmt.Sprintf("arn:%s:events:%s:%s:rule/%s", t.Partition, t.Region, t.Account, name)
 	}

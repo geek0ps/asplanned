@@ -1,6 +1,7 @@
 package awsmap
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -48,5 +49,36 @@ func TestAdoptedDefaults(t *testing.T) {
 		"provider_name":"registry.terraform.io/hashicorp/aws","change":{"actions":["delete"],"before":{"id":"acl-0123abcd","tags_all":{}}}}]}`), tagged)
 	if len(r.Problems) != 0 || len(r.Grants) != 0 {
 		t.Errorf("destroy: problems %v grants %v", r.Problems, r.Grants)
+	}
+}
+
+// pike lists no tagging actions for a log delivery source; the generic
+// mapper adds the service's, on the source's ARN (#9).
+func TestTaggingAddedFromReference(t *testing.T) {
+	r := Map(parse(t, `{"format_version":"1.2","resource_changes":[{"address":"aws_cloudwatch_log_delivery_source.s","mode":"managed","type":"aws_cloudwatch_log_delivery_source","name":"s",
+		"provider_name":"registry.terraform.io/hashicorp/aws","change":{"actions":["create"],"after":{"name":"src","log_type":"APPLICATION_LOGS","tags_all":{"team":"a"}},"after_unknown":{"arn":true}}}]}`), target)
+	found := false
+	for _, g := range r.Grants {
+		for _, a := range g.Actions {
+			if a == "logs:TagResource" {
+				found = true
+				if !slices.Contains(g.Resources, "arn:aws:logs:eu-west-1:111122223333:delivery-source:src") {
+					t.Errorf("logs:TagResource on %v", g.Resources)
+				}
+			}
+		}
+	}
+	if !found {
+		t.Errorf("no logs:TagResource in %+v", r.Grants)
+	}
+}
+
+func TestEventRuleOnCustomBus(t *testing.T) {
+	for _, bus := range []string{"orders", "arn:aws:events:eu-west-1:111122223333:event-bus/orders"} {
+		r := Map(parse(t, `{"format_version":"1.2","resource_changes":[{"address":"aws_cloudwatch_event_rule.r","mode":"managed","type":"aws_cloudwatch_event_rule","name":"r",
+			"provider_name":"registry.terraform.io/hashicorp/aws","change":{"actions":["delete"],"before":{"name":"rule1","event_bus_name":"`+bus+`"}}}]}`), target)
+		if len(r.Grants) != 1 || r.Grants[0].Resources[0] != "arn:aws:events:eu-west-1:111122223333:rule/orders/rule1" {
+			t.Errorf("%s: %+v %v", bus, r.Grants, r.Problems)
+		}
 	}
 }

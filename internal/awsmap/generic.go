@@ -384,3 +384,58 @@ func namesType(action, typ string) bool {
 	v := strings.ToLower(verb)
 	return len(noun) >= 3 && strings.HasSuffix(v, noun) && len(v) > len(noun)
 }
+
+// withTagging adds the service's tag and untag actions on the resource's own
+// type when the resource has tags and pike's data has none for it (it lists
+// none for aws_cloudwatch_log_delivery_source, for example).
+func withTagging(rc tfplan.ResourceChange, op tfplan.Op, acts []string) []string {
+	if op == tfplan.OpDelete {
+		return acts
+	}
+	tags, taggable, unknown := tagsAll(rc, op)
+	if !taggable || (!unknown && len(tags) == 0 && op == tfplan.OpCreate) {
+		return acts
+	}
+	sarTable()
+	touched := map[string]bool{}
+	for _, a := range acts {
+		if info, ok := sar.Actions[strings.ToLower(a)]; ok {
+			if info.Tagging {
+				return acts // pike already has them
+			}
+			if !IsRead(a) {
+				for _, r := range info.Resources {
+					touched[r] = true
+				}
+			}
+		}
+	}
+	own := ownType(rc.Type, touched)
+	if own == "" {
+		return acts
+	}
+	svc, _, _ := strings.Cut(own, ":")
+	var add []string
+	for name, info := range sar.Actions {
+		if !info.Tagging || !strings.HasPrefix(name, svc+":") || !slices.Contains(info.Resources, own) {
+			continue
+		}
+		_, verb, _ := strings.Cut(name, ":")
+		for _, v := range []string{"tagresource", "untagresource", "createtags", "deletetags", "addtags", "removetags", "addtagstoresource", "removetagsfromresource"} {
+			if verb == v {
+				add = append(add, sarName(name))
+			}
+		}
+	}
+	sort.Strings(add)
+	return append(acts, add...)
+}
+
+// sarName returns an action's name as the reference spells it (the table is
+// indexed in lower case).
+func sarName(lower string) string {
+	if n, ok := sarCase[lower]; ok {
+		return n
+	}
+	return lower
+}
