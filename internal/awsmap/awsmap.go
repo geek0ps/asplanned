@@ -412,13 +412,13 @@ func (c ctx) derive(m tfplan.ResourceChange, attr string) (string, bool) {
 		return v, true
 	}
 	switch attr {
-	case "id":
+	case "id", "url":
 		if m.Type == "aws_sqs_queue" { // an SQS queue's id is its URL
 			if n, ok := m.Value(tfplan.OpCreate, "name"); ok {
 				return fmt.Sprintf("https://sqs.%s.amazonaws.com/%s/%s", c.t.Region, c.t.Account, n), true
 			}
 		}
-		if a, ok := idAttrs[m.Type]; ok {
+		if a, ok := idAttrs[m.Type]; ok && attr == "id" {
 			return m.Value(tfplan.OpCreate, a)
 		}
 	case "arn":
