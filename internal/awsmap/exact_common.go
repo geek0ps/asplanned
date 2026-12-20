@@ -3,6 +3,7 @@ package awsmap
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -53,7 +54,7 @@ const uniqueSuffixLen = 26
 // by one ? for each character Terraform adds: only names Terraform could
 // generate from that prefix match.
 func (c ctx) nameOrPrefix(nameKey, prefixKey string) (string, error) {
-	if v, ok := c.p.Resolve(c.rc, c.op, nameKey, c.derive); ok {
+	if v, ok := c.resolve(nameKey); ok {
 		return v, policySafe(nameKey, v)
 	}
 	if c.op == tfplan.OpCreate && prefixKey != "" && c.rc.Change.AfterUnknown[prefixKey] != true {
@@ -422,4 +423,89 @@ func kmsIfSet(key, service string) func(ctx) ([]Grant, error) {
 			Condition: map[string]map[string][]string{"StringEquals": {"kms:ViaService": {service + "." + c.t.Region + ".amazonaws.com"}}},
 		}, {Actions: []string{"kms:DescribeKey"}, Resources: []string{k}}}, nil
 	}
+}
+
+var keyID = regexp.MustCompile(`^(mrk-)?[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$|^mrk-[0-9a-f]{32}$`)
+
+// customerKeyGrant allows KMS action a on the existing customer managed key
+// in attribute k, only when the resource's service calls KMS for this
+// session (kms:ViaService), so the session can't use the key directly to
+// decrypt other data. Grants can only be made for AWS resources. A key that
+// isn't known at plan time (one created in the same plan), or an alias, is
+// refused: asplanned can't tell which key it is.
+func (c ctx) customerKeyGrant(k, a string, acts []string) (Grant, error) {
+	v, ok := c.resolve(k)
+	if !ok {
+		return Grant{}, fmt.Errorf("uses a customer KMS key in %q that isn't known until apply (a key created in the same plan, for example), so asplanned can't limit %s to it; create the key in an earlier apply and use its ARN", k, a)
+	}
+	if err := policySafe(k, v); err != nil {
+		return Grant{}, err
+	}
+	var arn string
+	switch {
+	case strings.HasPrefix(v, "arn:"+c.t.Partition+":kms:") && strings.Contains(v, ":key/"):
+		// Only this account's keys in this region: a key elsewhere could be
+		// one the plan's author controls, and data encrypted under it theirs.
+		if !strings.HasPrefix(v, "arn:"+c.t.Partition+":kms:"+c.t.Region+":"+c.t.Account+":key/") {
+			return Grant{}, fmt.Errorf("%q is %q, a key in another account or region; asplanned only allows customer keys in %s %s", k, v, c.t.Account, c.t.Region)
+		}
+		arn = v
+	case keyID.MatchString(v):
+		arn = fmt.Sprintf("arn:%s:kms:%s:%s:key/%s", c.t.Partition, c.t.Region, c.t.Account, v)
+	default:
+		return Grant{}, fmt.Errorf("%q is %q; asplanned limits KMS access to a key by its ARN or ID, not an alias, so use the key's ARN", k, v)
+	}
+	svc := keyService(c.rc.Type, acts)
+	if svc == "" {
+		return Grant{}, fmt.Errorf("uses the customer KMS key in %q, and asplanned can't tell which service uses it, so it doesn't grant %s", k, a)
+	}
+	// The session reads these services broadly, and their reads return data
+	// decrypted with the key (Lambda environment variables, for example), so
+	// decrypting through them would expose data outside the plan.
+	if lower := strings.ToLower(a); (lower == "kms:decrypt" || strings.HasPrefix(lower, "kms:reencrypt")) && decryptingReads[svc] {
+		return Grant{}, fmt.Errorf("needs %s through %s with the customer KMS key in %q; asplanned doesn't allow that, because %s reads would return data decrypted with the key for resources outside the plan", a, svc, k, svc)
+	}
+	cond := map[string]map[string][]string{"StringEquals": {"kms:ViaService": {svc + "." + c.t.Region + ".amazonaws.com"}}}
+	if strings.EqualFold(a, "kms:CreateGrant") {
+		cond["Bool"] = map[string][]string{"kms:GrantIsForAWSResource": {"true"}}
+	}
+	return Grant{Actions: []string{a}, Resources: []string{arn}, Condition: cond}, nil
+}
+
+// keyService is the service that calls KMS for a resource type: the service
+// of its own resource type in the AWS reference, or of its write actions.
+func keyService(typ string, acts []string) string {
+	sarTable()
+	touched := map[string]bool{}
+	svcs := map[string]bool{}
+	for _, a := range acts {
+		if IsRead(a) || guarded(a) {
+			continue
+		}
+		s, _, _ := strings.Cut(a, ":")
+		svcs[strings.ToLower(s)] = true
+		if info, ok := sar.Actions[strings.ToLower(a)]; ok {
+			for _, r := range info.Resources {
+				touched[r] = true
+			}
+		}
+	}
+	if own := ownType(typ, touched); own != "" {
+		s, _, _ := strings.Cut(own, ":")
+		return s
+	}
+	if len(svcs) == 1 {
+		for s := range svcs {
+			return s
+		}
+	}
+	return ""
+}
+
+// decryptingReads are services whose read actions return data they decrypt
+// with the caller's KMS permissions.
+var decryptingReads = map[string]bool{
+	"lambda": true, "ssm": true, "s3": true, "sqs": true, "sns": true,
+	"secretsmanager": true, "kinesis": true, "dynamodb": true, "logs": true,
+	"states": true, "scheduler": true, "events": true, "appconfig": true,
 }

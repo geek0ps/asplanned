@@ -44,8 +44,26 @@ func pikeTable() map[string]pikeEntry {
 			panic("asplanned: embedded pike data is corrupt: " + err.Error())
 		}
 		pikeTypes = t.Types
+		for k, v := range pikeMissing {
+			if _, ok := pikeTypes[k]; !ok {
+				pikeTypes[k] = v
+			}
+		}
 	})
 	return pikeTypes
+}
+
+// pikeMissing lists types pike has no data for yet, in its format.
+var pikeMissing = map[string]pikeEntry{
+	// Revokes the group's rules that aren't in its lists (#11).
+	"aws_vpc_security_group_rules_exclusive": {
+		Apply: []string{"ec2:DescribeSecurityGroupRules", "ec2:DescribeSecurityGroups", "ec2:RevokeSecurityGroupIngress", "ec2:RevokeSecurityGroupEgress"},
+	},
+}
+
+// stateOnlyDelete lists types whose destroy only removes them from state.
+var stateOnlyDelete = map[string]bool{
+	"aws_vpc_security_group_rules_exclusive": true,
 }
 
 // readVerbs are API verbs treated as reads. Reads go into the broad read
@@ -84,6 +102,9 @@ func pikeActions(rc tfplan.ResourceChange, op tfplan.Op) ([]string, bool) {
 			acts = e.Apply
 		}
 	case tfplan.OpDelete:
+		if stateOnlyDelete[rc.Type] {
+			return []string{}, true
+		}
 		// pike often lists delete actions under apply (its tests create and
 		// destroy), so delete-type actions from apply are included too.
 		acts = append([]string(nil), e.Destroy...)

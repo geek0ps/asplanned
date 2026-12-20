@@ -126,13 +126,19 @@ func TestActionsOnlyTier(t *testing.T) {
 	if len(r.Problems) != 0 {
 		t.Fatalf("problems: %v", r.Problems)
 	}
-	if r.Tiers["aws_eks_cluster.c"] != TierActions {
+	// pike's actions for an EKS cluster all act on the cluster, whose ARN the
+	// generic mapper builds from its name, so the cluster is exact.
+	if r.Tiers["aws_eks_cluster.c"] != TierExact {
 		t.Errorf("tier: %v", r.Tiers)
 	}
 	var writes []string
 	for _, g := range r.Grants {
-		if len(g.Resources) != 1 || g.Resources[0] != "*" {
-			t.Errorf("actions-only grant should be on *: %+v", g)
+		// The generic mapper narrows what it can to the cluster's ARN; the
+		// rest stays on any resource.
+		for _, r := range g.Resources {
+			if r != "*" && r != "arn:aws:eks:eu-west-1:111122223333:cluster/demo" {
+				t.Errorf("grant should be on * or the cluster: %+v", g)
+			}
 		}
 		writes = append(writes, g.Actions...)
 	}
@@ -339,14 +345,3 @@ func TestEmptyOptionalRoleIsNotPassed(t *testing.T) {
 	}
 }
 
-func TestCustomerKMSKeyFailsClosed(t *testing.T) {
-	p := parse(t, `{"format_version":"1.2","resource_changes":[{"address":"aws_ebs_volume.v","mode":"managed","type":"aws_ebs_volume","provider_name":"registry.terraform.io/hashicorp/aws","change":{"actions":["create"],"after":{"availability_zone":"eu-west-1a","size":1,"encrypted":true,"kms_key_id":"arn:aws:kms:eu-west-1:111122223333:key/abc"}}}]}`)
-	r := Map(p, target)
-	found := false
-	for _, pr := range r.Problems {
-		found = found || strings.Contains(pr.Reason, "customer KMS key")
-	}
-	if !found {
-		t.Errorf("want a customer KMS key refusal, got problems=%v notes=%v", r.Problems, r.Notes)
-	}
-}

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"strings"
 )
 
 // Plan is the subset of the plan JSON that asplanned needs.
@@ -25,7 +24,10 @@ type ResourceChange struct {
 	Name          string `json:"name"`
 	Type          string `json:"type"`
 	ProviderName  string `json:"provider_name"`
-	Change        Change `json:"change"`
+	// Index is the instance key: a number for count, a string for for_each,
+	// nil for a single instance.
+	Index  any    `json:"index"`
+	Change Change `json:"change"`
 }
 
 // Change holds the planned actions and the before and after values.
@@ -121,18 +123,22 @@ type Module struct {
 
 // ModuleCall is a call to a child module.
 type ModuleCall struct {
-	Module      Module                     `json:"module"`
-	Expressions map[string]json.RawMessage `json:"expressions"`
+	Module            Module                     `json:"module"`
+	Expressions       map[string]json.RawMessage `json:"expressions"`
+	CountExpression   json.RawMessage            `json:"count_expression"`
+	ForEachExpression json.RawMessage            `json:"for_each_expression"`
 }
 
 // ConfigResource is a resource block in the configuration.
 type ConfigResource struct {
-	Address     string                     `json:"address"`
-	Expressions map[string]json.RawMessage `json:"expressions"`
+	Address           string                     `json:"address"`
+	Expressions       map[string]json.RawMessage `json:"expressions"`
+	ForEachExpression json.RawMessage            `json:"for_each_expression"`
 }
 
 type expression struct {
-	References []string `json:"references"`
+	References    []string `json:"references"`
+	ConstantValue any      `json:"constant_value"`
 }
 
 // configKey is a resource's address without instance keys, matching how the
@@ -159,80 +165,4 @@ func stripIndexes(addr string) string {
 		}
 	}
 	return string(b)
-}
-
-func modulePrefix(rc ResourceChange) string {
-	if rc.ModuleAddress == "" {
-		return ""
-	}
-	return stripIndexes(rc.ModuleAddress) + "."
-}
-
-func (p *Plan) references(rc ResourceChange, key string) []string {
-	if p.Configuration == nil {
-		return nil
-	}
-	want := rc.configKey()
-	var refs []string
-	var walk func(m Module, prefix string)
-	walk = func(m Module, prefix string) {
-		for _, r := range m.Resources {
-			if prefix+r.Address != want {
-				continue
-			}
-			var e expression
-			if raw, ok := r.Expressions[key]; ok && json.Unmarshal(raw, &e) == nil {
-				refs = e.References
-			}
-		}
-		for name, mc := range m.ModuleCalls {
-			walk(mc.Module, prefix+"module."+name+".")
-		}
-	}
-	walk(p.Configuration.RootModule, "")
-	return refs
-}
-
-// Deriver works out a referenced attribute of another resource in the plan,
-// for example the arn of a role whose name is known.
-type Deriver func(target ResourceChange, attr string) (string, bool)
-
-// Resolve returns a known value for key. If the plan shows it as unknown
-// because it refers to another resource created in the same plan (for example
-// bucket = aws_s3_bucket.b.id), Resolve follows the reference and asks derive
-// for the other resource's attribute.
-func (p *Plan) Resolve(rc ResourceChange, op Op, key string, derive Deriver) (string, bool) {
-	if v, ok := rc.Value(op, key); ok {
-		return v, true
-	}
-	if op == OpDelete {
-		return "", false
-	}
-	// An expression can name several resources, for example
-	// cond ? aws_iam_role.a.arn : aws_iam_role.b.arn. Which one is used isn't
-	// known until apply, so give up rather than guess.
-	found := ""
-	for _, ref := range p.references(rc, key) {
-		i := strings.LastIndex(ref, ".")
-		if i < 0 {
-			continue
-		}
-		target, attr := modulePrefix(rc)+ref[:i], ref[i+1:]
-		var matches []ResourceChange
-		for _, other := range p.ResourceChanges {
-			if other.IsManaged() && other.configKey() == target {
-				matches = append(matches, other)
-			}
-		}
-		if len(matches) != 1 {
-			continue // missing, or several instances: can't tell which one
-		}
-		if v, ok := derive(matches[0], attr); ok {
-			if found != "" && found != v {
-				return "", false
-			}
-			found = v
-		}
-	}
-	return found, found != ""
 }

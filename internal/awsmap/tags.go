@@ -53,12 +53,17 @@ func sarTable() {
 		// Action names in the reference keep their case; policies match
 		// case-insensitively, so index by lower case.
 		lower := map[string]sarAction{}
+		sarCase = map[string]string{}
 		for k, v := range sar.Actions {
 			lower[strings.ToLower(k)] = v
+			sarCase[strings.ToLower(k)] = k
 		}
 		sar.Actions = lower
 	})
 }
+
+// sarCase maps lower-case action names to the reference's spelling.
+var sarCase map[string]string
 
 // Tag is the tag every resource the run creates, changes or deletes must
 // carry, when actions-only resources are limited by tag.

@@ -28,7 +28,7 @@ func init() {
 				// the plan). Only a known role is passed: an unknown one is
 				// left out, so CreateService fails rather than the plan
 				// being refused.
-				if _, ok := c.p.Resolve(c.rc, c.op, "iam_role", c.derive); !ok {
+				if _, ok := c.resolve("iam_role"); !ok {
 					return nil, nil
 				}
 				return passRoleSafe("iam_role", "ecs.amazonaws.com")(c)
@@ -81,7 +81,7 @@ func ecsCluster(c ctx, key string) (string, error) {
 		}
 		return c.derive(m, attr)
 	}
-	v, ok := c.p.Resolve(c.rc, c.op, key, derive)
+	v, ok := c.p.Resolve(c.rc, c.op, key, kindChecked(key, derive))
 	if !ok {
 		_, err := c.need(key)
 		return "", err
@@ -176,7 +176,7 @@ func ecsTaskDefinition(c ctx) (string, error) {
 		}
 		return c.derive(m, attr)
 	}
-	v, ok := c.p.Resolve(c.rc, c.op, "task_definition", derive)
+	v, ok := c.p.Resolve(c.rc, c.op, "task_definition", kindChecked("task_definition", derive))
 	if !ok {
 		_, err := c.need("task_definition")
 		return "", err
