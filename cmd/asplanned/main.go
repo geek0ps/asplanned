@@ -11,13 +11,13 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
-	"slices"
 	"sort"
 	"strings"
 	"syscall"
@@ -147,10 +147,11 @@ func cmdPolicy(args []string) error {
 
 // execOpts are the AWS exec flags.
 type execOpts struct {
-	role, planFile, region, boundary, tag, tokenFile, auditOff, runAs string
-	dryRun, githubOIDC, allowSameUser, verifyEvents                   bool
-	duration                                                          time.Duration
-	cmdArgs                                                           []string
+	role, planFile, region, boundary, tag, tokenFile, auditOff string
+	dryRun, githubOIDC, verifyEvents                           bool
+	runAs                                                      runAsOpts
+	duration                                                   time.Duration
+	cmdArgs                                                    []string
 }
 
 func parseExecFlags(args []string) (execOpts, error) {
@@ -167,7 +168,7 @@ func parseExecFlags(args []string) (execOpts, error) {
 	fs.DurationVar(&o.duration, "duration", 15*time.Minute, "how long the scoped credentials last at most (15m to the role's maximum; 1h at most when assuming from another role). asplanned revokes them when Terraform exits")
 	fs.StringVar(&o.auditOff, "allow-audit-off", "", "comma-separated resource addresses allowed to stop or delete audit logging (CloudTrail, GuardDuty, Config)")
 	fs.BoolVar(&allowUnchecked, "allow-unchecked", false, "after the apply, only warn about IAM documents and audit settings that weren't known at plan time, instead of failing")
-	addRunAsFlags(fs, &o.runAs, &o.allowSameUser)
+	addRunAsFlags(fs, &o.runAs)
 	fs.BoolVar(&o.verifyEvents, "verify-events", false, "after the run, wait up to 15 minutes for the session's CloudTrail events and fail on writes outside the plan's session policy (needs cloudtrail:LookupEvents)")
 	if err := fs.Parse(args); err != nil {
 		return o, err
@@ -176,48 +177,81 @@ func parseExecFlags(args []string) (execOpts, error) {
 	return o, nil
 }
 
-// addRunAsFlags adds --run-as and --allow-same-user. --run-as defaults to
-// ASPLANNED_RUN_AS, which the GitHub Action sets.
-func addRunAsFlags(fs *flag.FlagSet, runAs *string, allowSame *bool) {
-	fs.StringVar(runAs, "run-as", os.Getenv("ASPLANNED_RUN_AS"), "run Terraform as this OS user, through `sudo -n -u USER`, with only the scoped credentials and Terraform's settings (default $ASPLANNED_RUN_AS). Use a dedicated user: its processes are stopped when Terraform exits")
-	fs.BoolVar(allowSame, "allow-same-user", false, "with --github-oidc on Linux, run Terraform as asplanned's own user even though a provider can then read the OIDC token request variables from /proc")
+// runAsOpts are the flags for running Terraform as another OS user.
+type runAsOpts struct {
+	user, pass string
+	allowSame  bool
 }
 
-// checkSameUser refuses --github-oidc on Linux when Terraform would run as
-// asplanned's own user: a provider could read ACTIONS_ID_TOKEN_REQUEST_* from
-// /proc/PID/environ of asplanned's process, request its own token and assume
-// the role without the session policy.
-func checkSameUser(goos string, githubOIDC bool, runAs string, allowSame bool) error {
-	if goos == "linux" && githubOIDC && runAs == "" && !allowSame {
-		return errors.New("--github-oidc on Linux needs --run-as USER: Terraform running as asplanned's own user could read the OIDC token request variables from /proc/PID/environ. Create a separate user (the GitHub Action does) or pass --allow-same-user to accept the risk")
+// addRunAsFlags adds --run-as, --run-as-env and --allow-same-user. --run-as
+// defaults to ASPLANNED_RUN_AS, which the GitHub Action sets.
+func addRunAsFlags(fs *flag.FlagSet, o *runAsOpts) {
+	fs.StringVar(&o.user, "run-as", os.Getenv("ASPLANNED_RUN_AS"), "Linux: run Terraform as this OS user, through `sudo -n -u USER`, with only the scoped credentials and Terraform's settings (default $ASPLANNED_RUN_AS). Use a dedicated user with no login shell and no sudo: its processes are stopped before and after each run")
+	fs.StringVar(&o.pass, "run-as-env", "", "comma-separated variables to pass on to the --run-as user as well, such as a TF_TOKEN_* a private registry needs (registry tokens and the HTTP backend login aren't passed on otherwise)")
+	fs.BoolVar(&o.allowSame, "allow-same-user", false, "on Linux, run Terraform as asplanned's own user, even though a provider can then read asplanned's environment through /proc (OIDC token request variables, base credentials) and its credential files")
+}
+
+// sandbox returns the Sandbox for the flags, checked and locked for this
+// run. Call unlock when the run ends.
+func (o runAsOpts) sandbox(dryRun bool) (runner.Sandbox, func(), error) {
+	sb := runner.Sandbox{User: o.user}
+	if o.pass != "" {
+		sb.Pass = strings.Split(o.pass, ",")
+	}
+	if dryRun {
+		return sb, func() {}, nil
+	}
+	if err := checkSameUser(runtime.GOOS, o.user, o.allowSame); err != nil {
+		return sb, nil, err
+	}
+	if err := sb.Check(); err != nil {
+		return sb, nil, err
+	}
+	unlock, err := sb.Lock()
+	return sb, unlock, err
+}
+
+// checkSameUser refuses to run Terraform as asplanned's own user on Linux:
+// a provider could read asplanned's environment from /proc/PID/environ (with
+// --github-oidc, ACTIONS_ID_TOKEN_REQUEST_*, enough to request its own token
+// and assume the role without the session policy; otherwise the base
+// credentials) and its files (~/.aws, ~/.azure).
+func checkSameUser(goos, runAs string, allowSame bool) error {
+	if goos == "linux" && runAs == "" && !allowSame {
+		return errors.New("on Linux, exec needs --run-as USER: Terraform running as asplanned's own user could read asplanned's environment from /proc/PID/environ (OIDC token request variables, base credentials) and its credential files. Create a dedicated user (the GitHub Action and scripts/run-as-setup.sh do) or pass --allow-same-user to accept the risk")
 	}
 	return nil
 }
 
 // sessionDocs are the temporary managed policies for the scoped session.
 // Every run uses managed policies, even when the policy would fit inline,
-// because deleting them revokes the session. The reads gain the revocation
-// probe.
-func sessionDocs(doc policy.Document) ([]policy.Document, error) {
-	d := doc
-	d.Statement = append([]policy.Statement(nil), doc.Statement...)
-	if len(d.Statement) > 0 && d.Statement[0].Sid == "Reads" {
-		r := d.Statement[0]
-		var acts []string
-		switch a := r.Action.(type) {
-		case string:
-			acts = []string{a}
-		case []string:
-			acts = append(acts, a...)
+// because deleting them revokes the session.
+//
+// The revocation probe gets its own statement, first, so it lands in the
+// first policy, which is deleted last. Every write statement is limited to
+// the plan's region and us-east-1 (where IAM and other global services are
+// called): the events check reads only those two regions, so writes
+// anywhere else are refused instead of going unseen.
+func sessionDocs(doc policy.Document, region string) ([]policy.Document, error) {
+	regions := []string{region}
+	if region != "us-east-1" {
+		regions = append(regions, "us-east-1")
+	}
+	d := policy.Document{Version: doc.Version}
+	d.Statement = append(d.Statement, policy.Statement{Sid: "Probe", Effect: "Allow", Action: runner.ProbeAction, Resource: "*"})
+	for _, st := range doc.Statement {
+		if st.Sid != "Reads" {
+			cond := map[string]map[string][]string{}
+			for op, kv := range st.Condition {
+				cond[op] = maps.Clone(kv)
+			}
+			if cond["StringEquals"] == nil {
+				cond["StringEquals"] = map[string][]string{}
+			}
+			cond["StringEquals"]["aws:RequestedRegion"] = regions
+			st.Condition = cond
 		}
-		if !slices.Contains(acts, runner.ProbeAction) {
-			acts = append(acts, runner.ProbeAction)
-			sort.Strings(acts)
-		}
-		r.Action = acts
-		d.Statement[0] = r
-	} else {
-		d.Statement = append([]policy.Statement{{Sid: "Reads", Effect: "Allow", Action: []string{runner.ProbeAction}, Resource: "*"}}, d.Statement...)
+		d.Statement = append(d.Statement, st)
 	}
 	return policy.Split(d)
 }
@@ -244,19 +278,15 @@ func cmdExec(args []string) error {
 	if len(cmdArgs) == 0 && !o.dryRun {
 		return errors.New("exec needs a command after --, for example: -- terraform apply plan.tfplan")
 	}
-	if !o.dryRun {
-		if err := checkSameUser(runtime.GOOS, o.githubOIDC, o.runAs, o.allowSameUser); err != nil {
-			return err
-		}
-	}
 	partition, account, err := parseRoleARN(o.role)
 	if err != nil {
 		return err
 	}
-	sb := runner.Sandbox{User: o.runAs}
-	if err := sb.Check(); err != nil {
+	sb, unlock, err := o.runAs.sandbox(o.dryRun)
+	if err != nil {
 		return err
 	}
+	defer unlock()
 
 	tf := tfBinary(cmdArgs)
 	js, err := sb.ShowJSON(tf, o.planFile, o.region)
@@ -294,7 +324,7 @@ func cmdExec(args []string) error {
 		as = runner.FromWebIdentity{Role: o.role, Region: o.region, RunID: runID, Token: runner.FileToken(o.tokenFile)}
 	}
 
-	parts, err := sessionDocs(doc)
+	parts, err := sessionDocs(doc, o.region)
 	if err != nil {
 		return err
 	}
@@ -303,20 +333,26 @@ func cmdExec(args []string) error {
 		docs[i] = parts[i]
 	}
 	fmt.Fprintf(os.Stderr, "asplanned: creating %d temporary managed session policies under %s (deleting them revokes the session)\n", len(parts), runner.ManagedPath)
+	// Ctrl-C and SIGTERM go to Terraform too (same process group).
+	// asplanned keeps running so it can revoke the credentials. It doesn't
+	// wait for Terraform for long: if the runner kills asplanned before a
+	// command that ignores signals has exited, the credentials must already
+	// be revoked.
+	sig := make(chan os.Signal, 2)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(sig)
 	tp, err := runner.CreateTempPolicies(ctx, as.Base, runID, docs)
-	revoked := false
-	revoke := func() error {
-		revoked = true
-		if err := tp.Delete(context.Background()); err != nil {
+	rv := runner.NewRevoker(func(ctx context.Context) error {
+		if err := tp.Delete(ctx); err != nil {
 			return fmt.Errorf("revoking the scoped credentials failed, so they stay valid until they expire (at most %s): %w", o.duration, err)
 		}
 		return nil
-	}
+	})
+	stopWatch := rv.OnSignals(sig, signalGrace, func(m string) { fmt.Fprintln(os.Stderr, "asplanned:", m) })
+	defer stopWatch()
 	defer func() {
-		if !revoked {
-			if err := revoke(); err != nil {
-				fmt.Fprintln(os.Stderr, "asplanned: warning:", err)
-			}
+		if err := rv.Revoke(); err != nil {
+			fmt.Fprintln(os.Stderr, "asplanned: warning:", err)
 		}
 	}()
 	if err != nil {
@@ -330,19 +366,14 @@ func cmdExec(args []string) error {
 	if err := runner.WaitUsable(ctx, o.region, creds); err != nil {
 		return err
 	}
-	// Ctrl-C and SIGTERM go to Terraform too (same process group). asplanned
-	// keeps running so it can revoke the credentials after Terraform stops.
-	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
-	defer signal.Stop(sig)
 	sc, err := startSensitive(ctx, o.region, as, p, target)
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stderr, "asplanned: running %q with credentials limited to the plan%s\n", strings.Join(cmdArgs, " "), map[bool]string{true: " as user " + o.runAs}[o.runAs != ""])
+	fmt.Fprintf(os.Stderr, "asplanned: running %q with credentials limited to the plan%s\n", strings.Join(cmdArgs, " "), map[bool]string{true: " as user " + sb.User}[sb.User != ""])
 	runErr := sb.Run(cmdArgs, o.region, creds)
 
-	// Revoke the session as soon as Terraform exits. The marker call goes
+	// Revoke the session as soon as Terraform exits. The marker calls go
 	// first, while the session still works, for --verify-events.
 	marker := time.Now()
 	if o.verifyEvents {
@@ -350,7 +381,8 @@ func cmdExec(args []string) error {
 			fmt.Fprintln(os.Stderr, "asplanned: warning: marker call for --verify-events failed:", err)
 		}
 	}
-	revErr := revoke()
+	revErr := rv.Revoke()
+	stopWatch()
 	if revErr == nil {
 		if took, err := runner.WaitRevoked(ctx, o.region, creds); err != nil {
 			revErr = err
@@ -360,11 +392,16 @@ func cmdExec(args []string) error {
 	}
 	errs := []error{runErr, revErr, checkIAM(ctx, o.region, as, res.IAM), sc.finish(ctx)}
 	if o.verifyEvents {
-		errs = append(errs, checkEvents(ctx, o.region, as, creds.AccessKeyID, sessionStart, marker, doc, verify.PlanStrings(p)))
+		errs = append(errs, checkEvents(ctx, o.region, as, creds.AccessKeyID, sessionStart, marker, doc, verify.PlanIdentifiers(p)))
 	}
 	errs = append(errs, tp.Recheck(context.Background()))
 	return errors.Join(errs...)
 }
+
+// signalGrace is how long Terraform gets to stop after Ctrl-C or SIGTERM
+// before the credentials are revoked anyway. GitHub Actions sends SIGINT,
+// then SIGTERM 7.5 seconds later, then SIGKILL 2.5 seconds after that.
+const signalGrace = 5 * time.Second
 
 // checkIAM compares IAM roles and policies with the plan after the apply.
 // It runs even if the apply failed part way.

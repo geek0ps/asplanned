@@ -44,6 +44,8 @@ asplanned exec --role arn:aws:iam::111122223333:role/apply --plan plan.tfplan --
   -- terraform apply plan.tfplan
 ```
 
+On Linux, `exec` also needs `--run-as USER` (Terraform as a separate OS user, see [below](#in-ci-with-oidc)) or `--allow-same-user`.
+
 OpenTofu works the same way: use `tofu` in place of `terraform`. For Atlantis, see [docs/atlantis.md](docs/atlantis.md).
 
 ## In CI with OIDC
@@ -58,23 +60,28 @@ permissions:
   contents: read
 steps:
   - uses: actions/checkout@v4
-  # On Linux, creates the user Terraform runs as (tfrun) and its working
-  # directory, and sets ASPLANNED_RUN_AS and ASPLANNED_WORKDIR.
+  # On Linux, creates the user Terraform runs as (tfrun) and sets
+  # ASPLANNED_RUN_AS=tfrun.
   - uses: geek0ps/asplanned@v0.1.0-alpha.5
-  # terraform init and plan run as tfrun too, in its directory, with their
-  # own read-only credentials (for example from
+  # A fresh directory for this job, outside the runner's home, handed to
+  # tfrun. terraform init and plan run as tfrun too, with their own
+  # read-only credentials (for example from
   # aws-actions/configure-aws-credentials with a read-only role).
   - run: |
-      cp -R infra/. "$ASPLANNED_WORKDIR" && cd "$ASPLANNED_WORKDIR"
+      work=$(mktemp -d /tmp/tf.XXXXXX) && cp -R infra/. "$work"
+      sudo chown -R tfrun "$work" && echo "TF_WORK=$work" >> "$GITHUB_ENV"
+      cd "$work"
       sudo -n -u tfrun --preserve-env=AWS_ACCESS_KEY_ID,AWS_SECRET_ACCESS_KEY,AWS_SESSION_TOKEN,AWS_REGION \
         terraform init -input=false
       sudo -n -u tfrun --preserve-env=AWS_ACCESS_KEY_ID,AWS_SECRET_ACCESS_KEY,AWS_SESSION_TOKEN,AWS_REGION \
         terraform plan -input=false -out=plan.tfplan
   - run: |
-      cd "$ASPLANNED_WORKDIR"
+      cd "$TF_WORK"
       asplanned exec --github-oidc --role arn:aws:iam::111122223333:role/apply \
         --plan plan.tfplan --region eu-west-1 -- terraform apply plan.tfplan
 ```
+
+tfrun can change everything in that directory, so don't run anything from it as the runner user afterwards.
 
 For other CI systems, write the token to a file and use `--web-identity-token-file FILE`. The file is read again each time, so platforms that refresh it keep working. The apply role's trust policy must allow your OIDC provider, limited to the repository and branch that may apply. GitHub repositories may use the newer subject format with IDs (`repo:OWNER@ID/REPO@ID:ref:refs/heads/main`); if AWS refuses the token, CloudTrail's failed `AssumeRoleWithWebIdentity` event shows the exact subject GitHub sent.
 
@@ -82,10 +89,11 @@ For other CI systems, write the token to a file and use `--web-identity-token-fi
 
 Either way, the OIDC token variables (`ACTIONS_ID_TOKEN_REQUEST_*`) and all `AWS_*` variables are removed before Terraform starts, so a provider can't get its own token or broader credentials. For large plans, asplanned uses a short unscoped session of the apply role, inside its own process only, to create and delete the temporary policies.
 
-**Terraform runs as a separate OS user on Linux (`--run-as USER`).** On Linux, a process can read the environment of every other process of the same user through `/proc/PID/environ`. With `--github-oidc`, asplanned's own process holds the token request variables, so a provider running as the same user could request its own token and assume the apply role without the session policy. With `--run-as USER` (or `ASPLANNED_RUN_AS`), asplanned starts `terraform show` and the apply through `sudo -n -u USER` with an explicit environment: the scoped credentials, `TF_*` variables, proxy and locale settings, and a fresh, empty `HOME`. Nothing is passed on the command line, which every user can read. When Terraform exits, every process the user still has is stopped, so use a user dedicated to asplanned.
+**Terraform runs as a separate OS user on Linux (`--run-as USER`).** On Linux, a process can read the environment of every other process of the same user through `/proc/PID/environ`, and the user's files. With `--github-oidc`, asplanned's own process holds the token request variables, so a provider running as the same user could request its own token and assume the apply role without the session policy; without it, the provider could read the base credentials from asplanned's environment or `~/.aws`. With `--run-as USER` (or `ASPLANNED_RUN_AS`), asplanned starts `terraform show` and the apply through `sudo -n -u USER` with an explicit environment: the scoped credentials, `TF_*` variables (except registry tokens `TF_TOKEN_*` and the HTTP backend's `TF_HTTP_USERNAME`/`TF_HTTP_PASSWORD`; name them in `--run-as-env` to pass them on), proxy and locale settings, and a fresh, empty `HOME`. Nothing is passed on the command line, which every user can read.
 
-- The GitHub Action creates a `tfrun` user on Linux runners (no sudo, no login shell, cloud metadata endpoints blocked for it), closes the runner's home to it, makes a working directory it owns (`ASPLANNED_WORKDIR`, `/srv/asplanned` by default) and sets `ASPLANNED_RUN_AS=tfrun`. Set the action's `run-as` input to `""` to turn this off. See [scripts/run-as-setup.sh](scripts/run-as-setup.sh).
-- `--github-oidc` on Linux without `--run-as` is refused. Pass `--allow-same-user` to accept the risk.
+- On Linux, `exec` refuses to run without `--run-as`, unless you pass `--allow-same-user` to accept the risk.
+- The user must be dedicated to asplanned: asplanned refuses root, users in groups that lead to root (`sudo`, `wheel`, `admin`, `docker` and others), users with a login shell, and users that can use sudo. Before and after each run it kills every process the user has, until none are left, and fails the run if any survive. Two runs can't use the same user at once.
+- The GitHub Action creates a `tfrun` user on Linux runners (no sudo, no login shell, the EC2 and Azure metadata endpoints and Azure's WireServer blocked for it with `iptables`), closes the runner's home to it and sets `ASPLANNED_RUN_AS=tfrun`. It refuses an existing user it didn't create. Set the action's `run-as` input to `""` to turn this off. See [scripts/run-as-setup.sh](scripts/run-as-setup.sh).
 - The user must be able to read the working directory and write `.terraform` and the state, and asplanned's user needs passwordless sudo to it (with `SETENV`, unless the sudoers rule is `ALL`).
 - Run `terraform init` and `plan` as that user too: `plan` also starts providers while the token variables are in the job's environment.
 
@@ -148,22 +156,31 @@ IAM users and groups, OIDC providers, KMS key updates and aliases, and CloudTrai
 
 ### Revoking the credentials when the run ends
 
-STS can't end a session early, so asplanned scopes every session with temporary managed policies instead of an inline policy, and deletes them as soon as Terraform exits. Once they're gone, IAM refuses every call the session makes. In testing (eu-west-1) the credentials were refused 6 to 13 seconds after the delete and stayed refused. asplanned waits until a probe call (`iam:ListAccountAliases`, added to the session's reads) is refused and prints how long it took, then runs its post-apply checks with read-only sessions of its own. At the end it deletes the policies again, in case something re-created one, and fails the run if it had to. Sessions also last at most `--duration`, 15 minutes by default; pass a longer one for long applies.
+STS can't end a session early, so asplanned scopes every session with temporary managed policies instead of an inline policy, and deletes them as soon as Terraform exits. Once they're gone, IAM refuses every call the session makes. In testing (eu-west-1) the credentials were refused 6 to 13 seconds after the delete and stayed refused. asplanned checks before the run that a probe call (`iam:ListAccountAliases`, in its own statement in the first policy) works, deletes the policy holding it last, and after the run waits until the probe is refused and prints how long it took, then runs its post-apply checks with read-only sessions of its own. At the end it deletes the policies again, in case something re-created one, and fails the run if it had to. Sessions also last at most `--duration`, 15 minutes by default; pass a longer one for long applies.
 
 A session policy is limited to 2,048 characters inline but 6,144 in a managed policy, and asplanned splits large plans into up to 10 of them.
 
-If asplanned is killed (for example with `SIGKILL`) before it deletes them, the policies stay and the session lasts until it expires. The policies grant nothing on their own: nothing is attached to them. Ctrl-C and `SIGTERM` reach Terraform, and asplanned waits for it, then revokes.
+On Ctrl-C or `SIGTERM`, asplanned gives Terraform 5 seconds to stop, then deletes the policies whether or not it has; a second signal deletes them at once. GitHub Actions sends `SIGINT`, then `SIGTERM` 7.5 seconds later and `SIGKILL` 2.5 seconds after that, so a cancelled job is revoked before it's killed. If asplanned is killed with `SIGKILL` before that, the policies stay and the session lasts until it expires. The policies grant nothing on their own: nothing is attached to them.
+
+Writes are limited to the plan's region and us-east-1 (where IAM and other global services are called) with an `aws:RequestedRegion` condition, so a provider can't write in a region asplanned doesn't check.
 
 ### Permissions asplanned needs
 
 - **The identity running asplanned** (the launcher role or your own credentials; with `--github-oidc` or `--web-identity-token-file`, the apply role itself): `iam:CreatePolicy`, `iam:TagPolicy` and `iam:DeletePolicy` on `arn:aws:iam::ACCOUNT:policy/asplanned/*`, and `sts:AssumeRole` on the apply role.
-- **The apply role:** what applies may need, plus the reads asplanned's own checks use: `iam:Get*` and `iam:List*`, and for users, groups, KMS and audit logging the KMS, CloudTrail, GuardDuty, Config and EKS reads in `SensitiveReads` ([internal/verify/sensitive.go](internal/verify/sensitive.go)). With `--verify-events`, also `cloudtrail:LookupEvents`. asplanned assumes it with policies limited to each task, so this role is the upper limit.
+- **The apply role:** what applies may need, plus `iam:ListAccountAliases` (the revocation probe) and the reads asplanned's own checks use: `iam:Get*` and `iam:List*`, and for users, groups, KMS and audit logging the KMS, CloudTrail, GuardDuty, Config and EKS reads in `SensitiveReads` ([internal/verify/sensitive.go](internal/verify/sensitive.go)). With `--verify-events`, also `cloudtrail:LookupEvents`. asplanned assumes it with policies limited to each task, so this role is the upper limit.
 
 ### Comparing CloudTrail with the plan (`--verify-events`)
 
-With `--verify-events`, after the run asplanned reads the scoped session's CloudTrail events by its access key ID, in the plan's region and in us-east-1 (where IAM logs), and fails if a write succeeded with an action, or on a resource, that the plan's session policy doesn't name. A resource the policy doesn't name for that action still passes if the plan mentions it (for example a user a group membership adds). This catches a write that was undone before the post-apply check, such as adding a user to a group and removing them again. Refused write attempts are printed as warnings.
+With `--verify-events`, after the run asplanned reads the scoped session's CloudTrail events by its access key ID, in the plan's region and in us-east-1 (where IAM logs), and fails if a write succeeded with an action, or on a resource, that the plan's session policy doesn't name. A resource the policy doesn't name for that action still passes if it is an identifier of a planned resource (an `id`, `arn` or `name`, a `*_id`/`*_arn`/`*_name` attribute, or a `users`/`groups`/`roles` list; not tags or other free text), for example a user a group membership adds. This catches a write that was undone before the post-apply check, such as adding a user to a group and removing them again. Events with an error code changed nothing and are never findings: refused write attempts are printed as warnings, other failed calls are skipped.
 
-CloudTrail usually delivers events within 5 minutes; asplanned waits up to 15. It knows delivery is complete when the two calls it makes with the session after Terraform exits show up; if they don't in time, the run fails as unchecked. Limits: CloudTrail's event history has management events only, so S3 object writes and other data events aren't seen, and policy conditions (such as tag limits) aren't evaluated. Off by default.
+CloudTrail usually delivers events within 5 minutes. asplanned waits up to 15 for the two calls it makes with the session after Terraform exits, then 2 minutes more, since CloudTrail doesn't deliver in order, and then reads every event of the session (it fails rather than read only part of them). If the calls don't show up in time, the run fails as unchecked.
+
+Limits:
+- CloudTrail's event history has management events only, so S3 object writes and other data events aren't seen.
+- Policy conditions (such as tag limits) aren't evaluated.
+- Only the session's own calls are seen. Writes made by a role the plan passes to a service (a Lambda function's role, for example), or by the service itself, carry other credentials.
+
+Off by default.
 
 ## Azure (preview)
 

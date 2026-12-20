@@ -282,7 +282,9 @@ tfplan() { # tfplan DIR RES NAME CLOUD [extra plan args]
 }
 
 exec_aws() { # exec_aws DIR RES NAME PLANFILE
-  local args=(exec --role "$aws_role" --plan "$4" --region "$aws_region")
+  # The wrapper switches to --run-as itself (asplanned starts it as
+  # Terraform), so asplanned runs it as its own user.
+  local args=(exec --allow-same-user --role "$aws_role" --plan "$4" --region "$aws_region")
   [ $use_tag = 1 ] && args+=(--tag "asplanned-coverage-run=$run_id")
   [ $aws_oidc = 1 ] && args+=(--github-oidc)
   [ -n "$aws_boundary" ] && args+=(--boundary "$aws_boundary")
@@ -290,7 +292,7 @@ exec_aws() { # exec_aws DIR RES NAME PLANFILE
 }
 
 exec_azure() { # exec_azure DIR RES NAME PLANFILE
-  local args=(exec --azure-client-id "$az_client" --azure-tenant-id "$az_tenant" --azure-subscription "$az_sub" --plan "$4")
+  local args=(exec --allow-same-user --azure-client-id "$az_client" --azure-tenant-id "$az_tenant" --azure-subscription "$az_sub" --plan "$4")
   [ $az_oidc = 1 ] && args+=(--github-oidc)
   stage "$1" "$2" "$3" "$asplanned" "${args[@]}" -- "$wrapper" apply -json -input=false "$4"
 }

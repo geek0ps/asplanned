@@ -73,7 +73,7 @@ func checkEvents(ctx context.Context, region string, as runner.Assumer, key stri
 	}
 	r, err := verify.Events(ctx, verify.EventsQuery{
 		AccessKeyID: key, Start: start, Marker: marker,
-		Wait: 15 * time.Minute, Every: 30 * time.Second,
+		Wait: 15 * time.Minute, Every: 30 * time.Second, Margin: 2 * time.Minute,
 		Regional: regional, Global: global, Known: known,
 	}, doc)
 	for _, d := range r.Denied {

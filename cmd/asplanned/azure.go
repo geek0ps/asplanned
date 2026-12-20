@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -19,7 +18,6 @@ import (
 	"github.com/geek0ps/asplanned/internal/azmap"
 	"github.com/geek0ps/asplanned/internal/azrun"
 	"github.com/geek0ps/asplanned/internal/azsens"
-	"github.com/geek0ps/asplanned/internal/runner"
 	"github.com/geek0ps/asplanned/internal/tfplan"
 )
 
@@ -38,9 +36,8 @@ func cmdExecAzure(args []string) error {
 	dryRun := fs.Bool("dry-run", false, "print the role assignments and stop")
 	wait := fs.Duration("wait", 10*time.Minute, "how long to wait for role assignments to take effect")
 	allowPrivileged := fs.Bool("allow-privileged-role-assignments", false, "let the plan assign roles that can grant or take over access (Owner, Contributor, User Access Administrator, RBAC Administrator, managed identity roles, roles with data actions or that allow Microsoft.Authorization writes, key reads, identity use, ...) or assign a role to a group")
-	var runAs string
-	var allowSame bool
-	addRunAsFlags(fs, &runAs, &allowSame)
+	var runAs runAsOpts
+	addRunAsFlags(fs, &runAs)
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -62,15 +59,11 @@ func cmdExecAzure(args []string) error {
 		return errors.New("sign in the apply identity with exactly one of: ASPLANNED_AZURE_CLIENT_SECRET, --web-identity-token-file, --github-oidc")
 	}
 
-	if !*dryRun {
-		if err := checkSameUser(runtime.GOOS, *githubOIDC, runAs, allowSame); err != nil {
-			return err
-		}
-	}
-	sb := runner.Sandbox{User: runAs}
-	if err := sb.Check(); err != nil {
+	sb, unlock, err := runAs.sandbox(*dryRun)
+	if err != nil {
 		return err
 	}
+	defer unlock()
 
 	tf := tfBinary(cmdArgs)
 	js, err := sb.ShowJSON(tf, *planFile, "")

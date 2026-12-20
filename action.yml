@@ -12,12 +12,9 @@ inputs:
     description: >-
       Linux only: the OS user asplanned runs Terraform as (created if needed,
       and set as ASPLANNED_RUN_AS so `asplanned exec` uses it). Set to "" to
-      run Terraform as the runner user, which `--github-oidc` refuses unless
-      you pass --allow-same-user.
+      run Terraform as the runner user, which `asplanned exec` refuses on
+      Linux unless you pass --allow-same-user.
     default: tfrun
-  workdir:
-    description: Linux only, with run-as. A working directory the run-as user owns (set as ASPLANNED_WORKDIR). Run Terraform there.
-    default: /srv/asplanned
 runs:
   using: composite
   steps:
@@ -31,6 +28,5 @@ runs:
       shell: bash
       env:
         RUN_AS: ${{ inputs.run-as }}
-        WORKDIR: ${{ inputs.workdir }}
       run: |
-        "$GITHUB_ACTION_PATH/scripts/run-as-setup.sh" "$RUN_AS" "$WORKDIR"
+        "$GITHUB_ACTION_PATH/scripts/run-as-setup.sh" "$RUN_AS"

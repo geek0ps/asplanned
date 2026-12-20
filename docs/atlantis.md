@@ -28,6 +28,7 @@ workflows:
       steps:
         - run: >-
             asplanned exec
+            --run-as tfrun
             --role arn:aws:iam::111122223333:role/apply
             --plan $PLANFILE
             --region eu-west-1
@@ -38,6 +39,14 @@ This is the apply step from Atlantis's own custom workflow example, wrapped in
 `asplanned exec`. asplanned reads the plan with the same binary it runs (it
 also recognises versioned names like `terraform1.9.0`, and `tofu`). Add
 `--tag KEY=VALUE` or `--boundary ARN` as in the README.
+
+On Linux, `exec` runs Terraform as a separate OS user (`--run-as`), so a
+provider can't read the Atlantis server's environment or credential files.
+Create a dedicated user with no login shell and no sudo (for example with
+`scripts/run-as-setup.sh tfrun`), allow the Atlantis user to run commands as
+it with `sudo -n -u tfrun` (with `SETENV`), and make the repositories Atlantis
+checks out readable and writable by it. Pass `--allow-same-user` instead to
+accept the risk.
 
 The plan step stays as it is. Install asplanned on the Atlantis server image
 (see the README for the Homebrew tap and signed binaries).

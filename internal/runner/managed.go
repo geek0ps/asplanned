@@ -5,14 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/iam"
 	iamtypes "github.com/aws/aws-sdk-go-v2/service/iam/types"
-	"github.com/aws/aws-sdk-go-v2/service/sts"
 )
 
 // ManagedPath is the IAM path asplanned's temporary policies use. Every exec
@@ -68,11 +66,20 @@ func (tp *TempPolicies) Delete(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("deleting temporary policies %v: %w", tp.ARNs, err)
 	}
-	client := iam.NewFromConfig(cfg)
+	return deleteAll(ctx, iam.NewFromConfig(cfg), tp.ARNs)
+}
+
+type policyDeleter interface {
+	DeletePolicy(context.Context, *iam.DeletePolicyInput, ...func(*iam.Options)) (*iam.DeletePolicyOutput, error)
+}
+
+// deleteAll deletes the policies last first: the first holds the probe, so
+// the probe is refused only once all of them are gone.
+func deleteAll(ctx context.Context, c policyDeleter, arns []string) error {
 	var first error
-	for _, a := range tp.ARNs {
-		if _, err := client.DeletePolicy(ctx, &iam.DeletePolicyInput{PolicyArn: aws.String(a)}); err != nil && first == nil {
-			first = fmt.Errorf("deleting temporary policy %s: %w", a, err)
+	for i := len(arns) - 1; i >= 0; i-- {
+		if _, err := c.DeletePolicy(ctx, &iam.DeletePolicyInput{PolicyArn: aws.String(arns[i])}); err != nil && first == nil {
+			first = fmt.Errorf("deleting temporary policy %s: %w", arns[i], err)
 		}
 	}
 	return first
@@ -115,33 +122,4 @@ func IAMClient(ctx context.Context, region string, c *Creds) (*iam.Client, error
 		return nil, err
 	}
 	return iam.NewFromConfig(cfg), nil
-}
-
-// WaitUsable waits until credentials whose session uses new managed policies
-// can make calls. STS hands out the session as soon as the policies exist,
-// but IAM can take some seconds more to apply them, and until then every call
-// is denied. The session policy always allows sts:GetCallerIdentity, so that
-// is the probe.
-func WaitUsable(ctx context.Context, region string, c *Creds) error {
-	cfg, err := config.LoadDefaultConfig(ctx, config.WithRegion(region),
-		config.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(c.AccessKeyID, c.SecretAccessKey, c.SessionToken)))
-	if err != nil {
-		return err
-	}
-	client := sts.NewFromConfig(cfg)
-	deadline := time.Now().Add(time.Minute)
-	for {
-		_, err := client.GetCallerIdentity(ctx, &sts.GetCallerIdentityInput{})
-		if err == nil {
-			return nil
-		}
-		if time.Now().After(deadline) {
-			return fmt.Errorf("the scoped credentials still can't be used after a minute: %w", err)
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(2 * time.Second):
-		}
-	}
 }
