@@ -226,6 +226,11 @@ func Map(p *tfplan.Plan, t Target) Result {
 					res.Grants = append(res.Grants, Grant{Actions: []string{"iam:PassRole"}, Resources: roles})
 				}
 			}
+			if g, note, ok := (ctx{p, rc, op, t}).vendedLogGrant(); ok {
+				res.Grants = append(res.Grants, g)
+			} else if note != "" {
+				res.Notes = append(res.Notes, Problem{rc.Address, note})
+			}
 			tier := TierActions
 			if t.Tag.set() {
 				tier = TierTagged

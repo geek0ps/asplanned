@@ -34,6 +34,7 @@
   exact         module.eventbridge.aws_cloudwatch_event_rule.this["orders"]
   exact         module.eventbridge.aws_cloudwatch_event_target.this["to-sqs"]
   actions-only  module.eventbridge.aws_cloudwatch_log_delivery_source.this[0]
+  allow events:AllowVendedLogDeliveryForResource on arn:aws:events:eu-west-1:111122223333:event-bus/asplanned-coverage-ci-fixt00-eventbridge-bus
   allow events:CreateEventBus,events:TagResource on arn:aws:events:eu-west-1:111122223333:event-bus/asplanned-coverage-ci-fixt00-eventbridge-bus
   allow events:DescribeEventBus,events:ListTagsForResource,kms:DescribeKey on *
   allow events:PutRule,events:TagResource on arn:aws:events:eu-west-1:111122223333:rule/asplanned-coverage-ci-fixt00-eventbridge-bus/orders-rule
@@ -49,6 +50,7 @@
   exact         module.eventbridge.aws_cloudwatch_event_rule.this["orders"]
   exact         module.eventbridge.aws_cloudwatch_event_target.this["to-sqs"]
   tagged        module.eventbridge.aws_cloudwatch_log_delivery_source.this[0]
+  allow events:AllowVendedLogDeliveryForResource on arn:aws:events:eu-west-1:111122223333:event-bus/asplanned-coverage-ci-fixt00-eventbridge-bus
   allow events:CreateEventBus,events:TagResource on arn:aws:events:eu-west-1:111122223333:event-bus/asplanned-coverage-ci-fixt00-eventbridge-bus
   allow events:DescribeEventBus,events:ListTagsForResource,kms:DescribeKey on *
   allow events:PutRule,events:TagResource on arn:aws:events:eu-west-1:111122223333:rule/asplanned-coverage-ci-fixt00-eventbridge-bus/orders-rule

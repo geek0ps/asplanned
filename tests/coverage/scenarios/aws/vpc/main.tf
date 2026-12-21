@@ -1,6 +1,8 @@
 # terraform-aws-modules/vpc without NAT gateways: VPC, public and private
-# subnets, internet gateway, route tables and the default security group,
-# network ACL and route table the module manages.
+# subnets, internet gateway and route tables. The module's default security
+# group, network ACL and route table are left unmanaged: with --tag asplanned
+# refuses to adopt the defaults of a VPC the same plan creates.
+# Their mapping is covered by internal/awsmap's module tests.
 terraform {
   required_providers {
     aws = { source = "hashicorp/aws", version = "= 6.75.0" }
@@ -19,6 +21,10 @@ module "vpc" {
 
   enable_nat_gateway = false
   enable_vpn_gateway = false
+
+  manage_default_security_group = false
+  manage_default_network_acl    = false
+  manage_default_route_table    = false
 
   # Update: a changed attribute and a new tag on the public subnets.
   map_public_ip_on_launch = local.updated
