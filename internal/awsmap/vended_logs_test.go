@@ -57,3 +57,34 @@ func TestVendedLogsResourceChecks(t *testing.T) {
 		}
 	}
 }
+
+// The reference lists logs:DeleteDeliverySource on delivery-destination only,
+// though AWS checks it on the delivery source. A destroy, where no other
+// action names delivery-source, must still get the source's exact ARN.
+func TestDeleteDeliverySourceOnItsOwnARN(t *testing.T) {
+	const src = "arn:aws:logs:eu-west-1:111122223333:delivery-source:bus-logs"
+	plan := `{"format_version":"1.2","resource_changes":[{"address":"aws_cloudwatch_log_delivery_source.s","mode":"managed","type":"aws_cloudwatch_log_delivery_source","name":"s","provider_name":"registry.terraform.io/hashicorp/aws",
+	 "change":{"actions":["delete"],"before":{"arn":"` + src + `","name":"bus-logs","log_type":"ERROR_LOGS","resource_arn":"arn:aws:events:eu-west-1:111122223333:event-bus/b","tags_all":{"asplanned-coverage-run":"fixt00"}},"after":null,"after_unknown":{}}}]}`
+	p, err := tfplan.Parse(strings.NewReader(plan))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tag := range []Tag{{}, {"asplanned-coverage-run", "fixt00"}} {
+		res := Map(p, Target{Partition: "aws", Region: "eu-west-1", Account: "111122223333", Tag: tag})
+		ok := false
+		for _, g := range res.Grants {
+			for _, a := range g.Actions {
+				if a == "logs:DeleteDeliverySource" {
+					for _, r := range g.Resources {
+						if r == src {
+							ok = true
+						}
+					}
+				}
+			}
+		}
+		if !ok {
+			t.Errorf("tag %v: logs:DeleteDeliverySource not granted on %s: %+v", tag, src, res.Grants)
+		}
+	}
+}

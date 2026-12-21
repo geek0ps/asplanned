@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -59,7 +60,24 @@ func sarTable() {
 			sarCase[strings.ToLower(k)] = k
 		}
 		sar.Actions = lower
+		for a, types := range sarResourceFixes {
+			v := sar.Actions[a]
+			for _, typ := range types {
+				if !slices.Contains(v.Resources, typ) {
+					v.Resources = append(v.Resources, typ)
+				}
+			}
+			sar.Actions[a] = v
+		}
 	})
+}
+
+// sarResourceFixes adds resource types the reference leaves out of an
+// action although AWS authorizes the action against them. Each was seen
+// denied in a live run. Keys are lower case.
+var sarResourceFixes = map[string][]string{
+	// Listed on delivery-destination only; AWS checks the delivery source.
+	"logs:deletedeliverysource": {"logs:delivery-source"},
 }
 
 // sarCase maps lower-case action names to the reference's spelling.
