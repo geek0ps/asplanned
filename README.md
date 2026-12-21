@@ -4,7 +4,7 @@
 
 asplanned limits the credentials used for `terraform apply` (or `tofu apply`) to the changes in the reviewed plan, on AWS and (in preview) Azure. Anything the plan didn't mention gets AccessDenied, even if a provider tries it.
 
-> **Status: early development.** `asplanned policy` and `asplanned exec` work. Real applies, updates and destroys have run through `exec` with Terraform and OpenTofu, including an EKS cluster with a node group and a VPC limited by tag. Don't use it in production yet. v0.1 is planned for January 2027.
+> **Status: early development.** `asplanned policy` and `asplanned exec` work. Real applies, updates and destroys have run through `exec` with Terraform and OpenTofu, including an EKS cluster with a node group and a VPC limited by tag, and a weekly CI run applies, updates and destroys 12 `terraform-aws-modules` modules with `--tag` (all passing as of v0.1.0-alpha.6). Don't use it in production yet. v0.1 is planned for January 2027.
 
 ## Install
 
@@ -27,7 +27,7 @@ gh attestation verify asplanned_*_linux_amd64.tar.gz --repo geek0ps/asplanned
 In GitHub Actions, use the action. It downloads the release for the runner and checks the signature and checksum:
 
 ```yaml
-- uses: geek0ps/asplanned@v0.1.0-alpha.5
+- uses: geek0ps/asplanned@v0.1.0-alpha.6
 ```
 
 ## Try it
@@ -62,7 +62,7 @@ steps:
   - uses: actions/checkout@v4
   # On Linux, creates the user Terraform runs as (tfrun) and sets
   # ASPLANNED_RUN_AS=tfrun.
-  - uses: geek0ps/asplanned@v0.1.0-alpha.5
+  - uses: geek0ps/asplanned@v0.1.0-alpha.6
   # A fresh directory for this job, outside the runner's home, handed to
   # tfrun. terraform init and plan run as tfrun too, with their own
   # read-only credentials (for example from
@@ -107,6 +107,10 @@ asplanned works with about 1,560 AWS resource types, in up to three tiers. It te
 - **By tag (with `--tag KEY=VALUE`):** for every other type, writes are limited to resources in this account and region that carry the tag. See below.
 - **Actions only (without `--tag`, about 1,520 types, including EKS, VPC, EC2 and RDS):** writes are limited to the actions the resource type needs, on any resource of that kind. For example, a plan with an EKS cluster can create EKS clusters, but it can't create IAM users or touch S3. Run `asplanned types --all` for the list.
 
+The tag and actions-only tiers are then narrowed where the plan allows it. For each action, AWS's Service Authorization Reference says which resource types it acts on and their ARN formats. asplanned fills those formats in from the planned resource and the resources it refers to (following references through `count`, `for_each` and module variables and outputs) and replaces a `*` or a type pattern with the exact ARNs it finds. It only ever replaces resources with a subset and keeps every condition, so narrowing never widens a grant. In the unit test over every non-sensitive type, about 80% of type, operation and tag combinations get narrowed, and about two thirds become fully exact. `asplanned policy` shows the result.
+
+Where the reference is wrong about an action, asplanned corrects it explicitly, and only after a live run has shown the denial (`sarResourceFixes` in [internal/awsmap/tags.go](internal/awsmap/tags.go)). One permission-only action is added by hand: an `aws_cloudwatch_log_delivery_source` gets `<service>:AllowVendedLogDeliveryForResource` on its own `resource_arn`, if that is an exact ARN in the run's account and region.
+
 ### Limiting by tag
 
 Most resources get IDs AWS chooses (`vpc-0abc…`), so asplanned can't know their ARNs before the apply. A tag gives it something to check instead. Set the tag on every resource, usually with the provider's `default_tags`, and pass it to asplanned:
@@ -136,6 +140,18 @@ For actions-only resources, some actions are too dangerous to allow on any resou
 
 - `iam:PassRole` is limited to the role ARNs the resource names in the plan (such as `role_arn` or `node_role_arn`).
 - Other writes to IAM, STS, Organizations, CloudTrail, GuardDuty and Config are never allowed on any resource. asplanned lists anything it leaves out. If an apply then fails with AccessDenied, please open an issue.
+
+### When an exact type's ARN isn't known at plan time
+
+An exact type whose ARN depends on something asplanned can't follow (a `local`, a `data` source, or a value only known after the apply) is refused without `--tag`. With `--tag`, a short list of types that can't give access or hide activity falls back to the tag tier with a note: S3 bucket versioning, lifecycle, accelerate, request-payment and intelligent-tiering settings, CloudWatch log streams, metric filters, metric alarms and dashboards, and DynamoDB table items. Note that a lifecycle configuration can expire objects, so with the fallback a plan could set one on any bucket that carries the tag. Every other exact type stays refused.
+
+### Customer-managed KMS keys
+
+A resource that names an existing customer key (`kms_key_id`, `kms_master_key_id` and similar) gets the KMS actions its service needs on that key's ARN only, with `kms:ViaService` set to the service in the run's region. The key must be in the run's account and region and known at plan time. `kms:Decrypt` and `kms:ReEncrypt*` through services that can read data back (S3, SQS, SNS, Secrets Manager, SSM, DynamoDB, Lambda, logs and others) are refused, and `kms:CreateGrant` requires `kms:GrantIsForAWSResource`. A key created in the same plan is refused, and so is creating keys.
+
+### Default VPC resources
+
+`aws_default_security_group`, `aws_default_route_table` and `aws_default_network_acl` adopt a VPC's defaults instead of creating them. When the plan knows their ID, writes are limited to that exact resource, and destroying them only removes them from state, so it needs no AWS permissions. With `--tag`, adopting the defaults of a VPC the same plan creates is refused: their IDs aren't known yet and they don't have the tag. Apply the VPC first (`terraform apply -target=<the VPC>`), or stop managing the defaults (in `terraform-aws-modules/vpc`, `manage_default_security_group = false` and the same for the network ACL and route table).
 
 Resource types from those services that aren't mapped exactly (such as `aws_iam_user` or `aws_cloudtrail`) stop the run, because on any resource they would let a provider give itself access or turn off audit logs. Resource types in neither tier stop the run.
 
@@ -215,7 +231,7 @@ The granter needs to create custom roles and role assignments in the subscriptio
 
 ## Coverage tests
 
-[tests/coverage](tests/coverage) applies, updates and destroys popular public modules (`terraform-aws-modules` and common `azurerm` resources) through `asplanned exec` and reports any missing actions. See [docs/coverage.md](docs/coverage.md) to run them.
+[tests/coverage](tests/coverage) applies, updates and destroys popular public modules (`terraform-aws-modules` and common `azurerm` resources) through `asplanned exec` and reports any missing actions. A protected GitHub Actions workflow runs the AWS modules every week in a dedicated sandbox account, with Terraform as a separate OS user and `--tag`; each run waits for the maintainer's approval. See [docs/coverage.md](docs/coverage.md) to run them.
 
 ## The problem
 

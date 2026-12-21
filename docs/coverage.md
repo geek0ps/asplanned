@@ -12,7 +12,8 @@ a small root module in `tests/coverage/scenarios/<cloud>/<name>/` that calls a p
 pinned to a commit SHA (not a tag, which can be moved), with providers pinned to exact versions
 and an OpenTofu lock file holding their checksums.
 
-- **AWS:** `terraform-aws-modules` vpc (no NAT gateways), security-group, s3-bucket, sqs, sns,
+- **AWS:** `terraform-aws-modules` vpc (no NAT gateways; the default security group, network ACL
+  and route table left unmanaged, which `--tag` refuses for a new VPC), security-group, s3-bucket, sqs, sns,
   lambda, dynamodb-table, iam (roles and policies), eventbridge, step-functions, ecr and
   cloudwatch (log group and metric filter; no alarms). Every resource carries the tag
   `asplanned-coverage-run=<run id>` through `default_tags`, and asplanned runs with `--tag` for it
@@ -105,7 +106,8 @@ identities:
 - No credentials are stored. The identity IDs are environment secrets only so that GitHub masks
   them in the logs (variables are printed in plain text); on their own they grant nothing.
 - Terraform and the providers (the public code under test) run as a separate OS user, `tfrun`,
-  through a `tofu` wrapper that `sudo`s with an allowlist of variables. That user can't read
+  through a `tofu` wrapper that `sudo`s with an allowlist of variables. The runner's home is closed
+  to it, so it runs a root-owned copy of the OpenTofu binary in `/usr/local/bin`. That user can't read
   `/proc/<pid>/environ` of the runner's processes, where `ACTIONS_ID_TOKEN_REQUEST_TOKEN` is, so a
   provider can't mint its own OIDC token for the apply role or the granter. Every process of that
   user is killed after each stage, so nothing it starts can watch a later stage's credentials.
@@ -126,7 +128,8 @@ identities:
 
 ### Identities to create (for the maintainer to approve)
 
-Nothing below exists yet. The identities are named `asplanned-ci-coverage-*`, outside the
+The AWS identities below exist in the sandbox account `asplanned-ci-sandbox` (created December
+2026); the Azure ones don't yet. The identities are named `asplanned-ci-coverage-*`, outside the
 `asplanned-coverage-ci-*` prefix the scenarios may create and change, so the apply role's IAM
 permissions can never reach the identities themselves.
 
@@ -138,8 +141,11 @@ that has to hold. `run.sh --expect-aws-account` and `--expect-azure-subscription
 anywhere else.
 
 Replace `ACCOUNT`, `TENANT`, `SUBSCRIPTION` and the object IDs. The default GitHub subject for a
-job in an environment is `repo:geek0ps/asplanned:environment:coverage`. If the repository uses
-the newer subject format with IDs, use the subject CloudTrail or the Entra sign-in log shows.
+job in an environment is `repo:geek0ps/asplanned:environment:coverage`. This repository uses
+GitHub's immutable subject format, with the owner's and repository's IDs, so its subject is
+`repo:geek0ps@79061404/asplanned@1493903979:environment:coverage`; the AWS roles trust that.
+`gh api repos/OWNER/REPO/actions/oidc/customization/sub` shows a repository's prefix
+(`sub_claim_prefix`). The examples below use the short form.
 
 #### GitHub
 
@@ -169,8 +175,11 @@ JSON
    up, set `COVERAGE_AWS_ENABLED` or `COVERAGE_AZURE_ENABLED` to `true`. Until then that cloud's
    job is skipped, on the weekly schedule and on manual runs. If a cloud is enabled but one of
    its environment secrets is missing, the job fails and names the missing secrets.
-3. Branch protection (or a ruleset) on `main` requiring a reviewed pull request, so changes to the
-   workflow and the scenarios are reviewed before they can reach the environment.
+3. A ruleset on `main` requiring a pull request and blocking force pushes and deletion, so changes
+   to the workflow and the scenarios go through review before they can reach the environment. This
+   repository's ruleset (`protect-main`) lets the Admin role bypass it, because the maintainer is
+   the only one with write access and GitHub doesn't let you approve your own pull request; the
+   environment's required reviewer still gates every run.
 4. **Settings → Actions → General:** require approval for workflows from all outside
    collaborators.
 
@@ -238,9 +247,21 @@ A scenario role can still be given a trust policy for another account (IAM can't
 trust policy says). With the boundary, the most such a role could do is what the boundary allows,
 in the sandbox account. Also add, in the AWS organization:
 
-- an SCP on the sandbox account denying `sts:AssumeRole` to principals outside the organization
-  (`aws:PrincipalOrgID`), so a planted trust can't be used from outside;
-- a budget with an alert. `PowerUserAccess` can still start expensive resources in eu-west-1.
+- a resource control policy (RCP) on the sandbox account denying `sts:AssumeRole` on its roles to
+  principals outside the organization, except AWS services, so a planted trust can't be used from
+  outside. An SCP doesn't do this: it only limits principals inside the account. The one in use,
+  `asplanned-ci-no-outside-assume`:
+
+  ```json
+  {"Version": "2012-10-17", "Statement": [{"Sid": "NoOutsideAssumeRole", "Effect": "Deny",
+    "Principal": "*", "Action": "sts:AssumeRole", "Resource": "*",
+    "Condition": {"StringNotEqualsIfExists": {"aws:PrincipalOrgID": "ORG-ID"},
+                  "BoolIfExists": {"aws:PrincipalIsAWSService": "false"}}}]}
+  ```
+
+  GitHub's `sts:AssumeRoleWithWebIdentity` isn't affected;
+- a budget with an alert (the sandbox uses $5 a month, alerting at 80%). `PowerUserAccess` can
+  still start expensive resources in eu-west-1. A full run of the free scenarios costs cents.
 
 #### Azure (sandbox subscription)
 
