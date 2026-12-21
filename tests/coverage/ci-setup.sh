@@ -27,6 +27,13 @@ case "${1:-}" in
     # request token) or files.
     sudo useradd --system --create-home --shell /usr/sbin/nologin tfrun
     sudo chmod 700 "$HOME"
+    # setup-opentofu installs into RUNNER_TEMP, under that home, so give
+    # tfrun a root-owned copy it can run, first on PATH for later steps.
+    if tf=$(command -v tofu); then
+      sudo install -o root -g root -m 755 "$tf" /usr/local/bin/tofu
+      echo /usr/local/bin >> "$GITHUB_PATH"
+      sudo -n -u tfrun /usr/local/bin/tofu version >/dev/null || { echo "tfrun can't run tofu" >&2; exit 1; }
+    fi
     # Where tfrun works: outside the runner's home, which it can't enter.
     sudo install -d -o "$(id -un)" -m 711 /srv/coverage
     # Cloud metadata endpoints (Azure IMDS and WireServer on GitHub-hosted
