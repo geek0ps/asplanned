@@ -3,6 +3,7 @@
 #       billable = small charges, only with --include-billable.
 # cloud	scenario	cost	what it covers
 aws	vpc	free	terraform-aws-modules/vpc v6.9.0 without NAT: VPC, subnets, internet gateway, route tables, default SG/NACL/route table
+aws	vpc-nat	billable	terraform-aws-modules/vpc v6.9.0 with a single NAT gateway: adds an Elastic IP, NAT gateway and private route (asplanned #22)
 aws	security-group	free	terraform-aws-modules/security-group v6.0.0 with rules, in its own VPC
 aws	s3-bucket	free	terraform-aws-modules/s3-bucket v5.18.0: versioning, encryption, public access block, policy, lifecycle
 aws	sqs	free	terraform-aws-modules/sqs v5.2.2: queue, dead-letter queue, redrive, queue policy

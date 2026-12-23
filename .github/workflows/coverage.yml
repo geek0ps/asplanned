@@ -101,7 +101,7 @@ jobs:
           tests/coverage/run.sh --cloud aws --run-as tfrun --tf tofu \
             --out /srv/coverage/out --aws-role "$APPLY_ROLE" --aws-oidc --aws-region eu-west-1 \
             --aws-boundary "$BOUNDARY" --expect-aws-account "$ACCOUNT" \
-            --no-cleanup-fallback -- $SCENARIOS
+            --include-billable --no-cleanup-fallback -- $SCENARIOS
       - name: Summary
         if: always()
         run: tests/coverage/ci-setup.sh summary /srv/coverage/out
