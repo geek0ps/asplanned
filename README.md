@@ -8,6 +8,10 @@ asplanned limits the credentials used for `terraform apply` (or `tofu apply`) to
 
 > **Status: early development.** Don't use it in production yet. `asplanned policy` and `asplanned exec` work: a weekly CI run applies, updates and destroys 12 `terraform-aws-modules` modules on real AWS (all passing as of v0.1.0-alpha.7). v0.1 is planned for January 2027.
 
+[![Terminal recording: a malicious provider runs under asplanned. Terraform creates the SNS topic in the plan, and AWS denies the provider's attempts to create an IAM user and stop CloudTrail.](docs/assets/demo/with-asplanned.gif)](https://geek0ps.github.io/asplanned/demo/)
+
+*A malicious provider, written for this demo, tries to create an IAM user and stop CloudTrail while it creates the one SNS topic in the plan. AWS denies both. [See the same run without asplanned](https://geek0ps.github.io/asplanned/demo/#without-asplanned).*
+
 ## Why
 
 Most Terraform pipelines apply with `AdministratorAccess` or something close to it, because nobody knows exactly which API calls a provider makes. Every provider then runs with the most powerful identity in the account, and providers are programs downloaded from a registry. A malicious or compromised one can create an IAM user or turn off CloudTrail, and the plan you reviewed never mentioned it.
@@ -61,7 +65,7 @@ It protects against a malicious or compromised provider. It doesn't protect agai
 
 If a plan is refused or an apply gets AccessDenied for something the plan includes, please [open an issue](https://github.com/geek0ps/asplanned/issues) with the resource type and the action.
 
-The docs are in [docs/](docs) and built from [mkdocs.yml](mkdocs.yml). [Coverage tests](https://geek0ps.github.io/asplanned/coverage/) explains how to test modules against a real account.
+To change the code or the docs, see [CONTRIBUTING.md](CONTRIBUTING.md). Questions and ideas are welcome in [Discussions](https://github.com/geek0ps/asplanned/discussions).
 
 ## Credits
 
