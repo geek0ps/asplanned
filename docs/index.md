@@ -12,6 +12,7 @@ asplanned limits the credentials `terraform apply` runs with to the changes in t
 <div class="ap-actions" markdown>
 [Quickstart](quickstart.md){ .md-button .md-button--primary }
 [Use it in GitHub Actions](github-actions.md){ .md-button }
+[Watch the demo](demo.md){ .md-button }
 </div>
 
 <div class="ap-run">
