@@ -1,0 +1,23 @@
+# Threat model
+
+asplanned protects against **a malicious or compromised provider**: one that runs during your apply and tries to do something the plan didn't show. The provider only ever gets credentials limited to the plan.
+
+## What it doesn't protect against
+
+**A compromised CI runner.** An attacker who controls the runner can skip asplanned and use the runner's own credentials.
+
+**A bad plan.** asplanned trusts the plan it's given. If the plan creates an administrator, so will the apply. Review plans as you do now.
+
+**Reading data.** Reads stay broad, so a provider can read secrets in the resources it manages.
+
+**What a planned IAM role or policy says.** IAM can limit *which* role a session writes, but not the contents of its policy. asplanned compares the contents with the plan after the apply and fails the run on a difference, but by then it has happened. A [permissions boundary](iam.md#permissions-boundary) caps what any planned role can do.
+
+**Other resources of the same kind,** when a resource is limited to [actions only](limits.md). A plan with an EKS node group allows `ec2:RunInstances`, so a provider could start extra instances. [Limit by tag](tags.md) to close most of this.
+
+**Terraform running as your own user on Linux.** With `--allow-same-user`, a provider can read asplanned's environment and stop asplanned before it revokes the credentials. [Use `--run-as`](run-as.md).
+
+**The instance metadata service.** On an EC2 runner, a provider could ask it for the instance's credentials. Block it for the job. asplanned warns when it's reachable.
+
+## When it can't be sure
+
+asplanned stops before Terraform starts when it meets a resource type it doesn't know, or a security-sensitive resource whose ARN it can't work out. It never falls back to broader permissions without telling you.

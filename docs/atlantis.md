@@ -37,8 +37,8 @@ workflows:
 
 This is the apply step from Atlantis's own custom workflow example, wrapped in
 `asplanned exec`. asplanned reads the plan with the same binary it runs (it
-also recognises versioned names like `terraform1.9.0`, and `tofu`). Add
-`--tag KEY=VALUE` or `--boundary ARN` as in the README.
+also recognises versioned names like `terraform1.9.0`, and `tofu`). You can
+add [`--tag KEY=VALUE`](tags.md) or [`--boundary ARN`](iam.md#permissions-boundary).
 
 On Linux, `exec` runs Terraform as a separate OS user (`--run-as`), so a
 provider can't read the Atlantis server's environment or credential files.
@@ -53,7 +53,7 @@ accept the risk; Terraform can then also kill asplanned before it revokes the
 credentials.
 
 The plan step stays as it is. Install asplanned on the Atlantis server image
-(see the README for the Homebrew tap and signed binaries).
+(see [Install](install.md)).
 
 ## Status
 

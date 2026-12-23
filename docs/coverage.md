@@ -7,7 +7,7 @@ missing on which scope, so gaps are found before users hit them.
 
 ## What runs
 
-Scenarios are listed in [`tests/coverage/scenarios.tsv`](../tests/coverage/scenarios.tsv). Each is
+Scenarios are listed in [`tests/coverage/scenarios.tsv`](https://github.com/geek0ps/asplanned/blob/main/tests/coverage/scenarios.tsv). Each is
 a small root module in `tests/coverage/scenarios/<cloud>/<name>/` that calls a public module
 pinned to a commit SHA (not a tag, which can be moved), with providers pinned to exact versions
 and an OpenTofu lock file holding their checksums.
@@ -94,7 +94,7 @@ rewrites the lock files after you change a provider version or module.
 
 ## In GitHub Actions
 
-[`.github/workflows/coverage.yml`](../.github/workflows/coverage.yml) runs every Monday and on
+[`.github/workflows/coverage.yml`](https://github.com/geek0ps/asplanned/blob/main/.github/workflows/coverage.yml) runs every Monday and on
 manual dispatch, one job per cloud. It is written so that untrusted code can't reach the cloud
 identities:
 
@@ -213,21 +213,21 @@ Both roles trust only the `coverage` environment of this repository:
 
 **`asplanned-ci-coverage-reader`** (maximum session 1 hour; used for plan, the leftover check and
 decoding): the AWS managed `ReadOnlyAccess` policy plus the inline policy
-[`tests/coverage/aws-reader-policy.json`](../tests/coverage/aws-reader-policy.json). That policy
+[`tests/coverage/aws-reader-policy.json`](https://github.com/geek0ps/asplanned/blob/main/tests/coverage/aws-reader-policy.json). That policy
 allows `sts:DecodeAuthorizationMessage` and `tag:GetResources` and denies data reads (S3
 objects, parameters, secrets, KMS decrypt, DynamoDB items, queue messages, log events). The
 providers under test see these credentials during `plan` and can send them out, so they get
 metadata only.
 
 **`asplanned-ci-coverage-boundary`**: a managed policy,
-[`tests/coverage/aws-boundary-policy.json`](../tests/coverage/aws-boundary-policy.json). It is the
+[`tests/coverage/aws-boundary-policy.json`](https://github.com/geek0ps/asplanned/blob/main/tests/coverage/aws-boundary-policy.json). It is the
 permissions boundary every role a scenario creates must have. Within it a role can do anything in
 eu-west-1 except change IAM, assume roles, or touch Organizations or the account.
 
 **`asplanned-ci-coverage-apply`** (maximum session 1 hour). Only asplanned assumes it, with the
 plan's session policy. It has the AWS managed `PowerUserAccess` policy (everything except IAM,
 Organizations and account management) plus the inline policy
-[`tests/coverage/aws-apply-policy.json`](../tests/coverage/aws-apply-policy.json) (replace
+[`tests/coverage/aws-apply-policy.json`](https://github.com/geek0ps/asplanned/blob/main/tests/coverage/aws-apply-policy.json) (replace
 `ACCOUNT`):
 
 - IAM roles only named `asplanned-coverage-ci-*`. They can only be created, or given policies,

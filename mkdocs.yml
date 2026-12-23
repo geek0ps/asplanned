@@ -1,0 +1,95 @@
+# Documentation site, built with Zensical (https://zensical.org), which reads
+# this MkDocs-format file:
+#   pip install --require-hashes -r docs-requirements.txt
+#   zensical serve
+# cmd/asplanned/docs_test.go checks the reference pages against the code.
+site_name: asplanned
+site_url: https://geek0ps.github.io/asplanned/
+site_description: Limit the credentials terraform apply runs with to the changes in the reviewed plan.
+repo_url: https://github.com/geek0ps/asplanned
+repo_name: geek0ps/asplanned
+edit_uri: edit/main/docs/
+strict: true
+
+theme:
+  name: material
+  favicon: assets/mark.svg
+  logo: assets/mark.svg
+  font:
+    text: IBM Plex Sans
+    code: IBM Plex Mono
+  icon:
+    repo: fontawesome/brands/github
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle: { icon: material/weather-night, name: Use dark mode }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle: { icon: material/weather-sunny, name: Use light mode }
+  features:
+    - navigation.sections
+    - navigation.footer
+    - navigation.top
+    - navigation.tracking
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.tabs.link
+    - content.action.edit
+
+extra_css: [assets/site.css]
+
+plugins:
+  - search
+  # Downloads the fonts at build time, so readers' browsers don't fetch them
+  # from Google.
+  - privacy
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc: { permalink: true }
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight: { anchor_linenums: true }
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed: { alternate_style: true }
+
+nav:
+  - Overview: index.md
+  - Get started:
+      - Install: install.md
+      - Quickstart: quickstart.md
+      - How it works: how-it-works.md
+      - Threat model: threat-model.md
+  - Guides:
+      - GitHub Actions: github-actions.md
+      - Other CI systems: other-ci.md
+      - Atlantis: atlantis.md
+      - Run Terraform as another user: run-as.md
+      - Limit by tag: tags.md
+      - IAM roles and boundaries: iam.md
+      - Azure (preview): azure.md
+      - Troubleshooting: troubleshooting.md
+  - Concepts:
+      - How tightly resources are limited: limits.md
+      - Revoking credentials: revocation.md
+      - Comparing with CloudTrail: verify-events.md
+  - Reference:
+      - Command line: cli.md
+      - Permissions asplanned needs: permissions.md
+      - Supported types: supported-types.md
+      - "AWS: notes on exact types": aws-exact-types.md
+      - "AWS: IAM users, KMS and audit logging": aws-sensitive-types.md
+      - "Azure: types and limits": azure-types.md
+  - Project:
+      - Coverage tests: coverage.md
+      - Design for other clouds: design-other-clouds.md

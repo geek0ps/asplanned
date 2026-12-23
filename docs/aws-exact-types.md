@@ -1,6 +1,6 @@
 # Exact AWS types added in v0.1.0-alpha.4
 
-These 41 types are limited to exact ARNs, in addition to the hand-mapped types listed in the README. Notes on each:
+These 41 types are limited to exact ARNs, in addition to the earlier hand-mapped [types](supported-types.md). Notes on each:
 
 - **S3 bucket settings:** replication (and passing only its role to S3), transfer acceleration, Object Lock, Intelligent-Tiering, inventory, analytics and metrics configurations; `aws_s3_bucket_object` (the old name of `aws_s3_object`).
 - **Databases:** RDS DB subnet, parameter, cluster parameter and option groups; ElastiCache subnet and parameter groups; Redshift subnet and parameter groups. Names from `name_prefix` are matched as the prefix plus the 26 characters Terraform adds, which also matches other stacks' groups made from the same prefix: don't share a prefix between stacks.

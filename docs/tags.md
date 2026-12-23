@@ -1,0 +1,61 @@
+# Limit by tag
+
+AWS picks the IDs of most resources, such as `vpc-0abc…`, so their ARNs can't be known before the apply. A tag gives asplanned something to check instead.
+
+## Use it
+
+Put a tag on every resource, usually with the provider's `default_tags`:
+
+```hcl
+provider "aws" {
+  default_tags {
+    tags = { "managed-by" = "network-stack" }
+  }
+}
+```
+
+Then pass the same tag to asplanned:
+
+```bash
+asplanned exec --tag managed-by=network-stack \
+  --role ... --plan plan.tfplan -- terraform apply plan.tfplan
+```
+
+## What it enforces
+
+- **New resources** must be created with the tag.
+- **Changes and deletes** only work on resources that already have it, so the apply can't touch another stack's.
+- **Tagging** only works on resources that already have the tag or, for EC2, while creating them. The apply can't take over a resource by tagging it.
+- **Everything** stays in the run's account and region.
+
+Use a different value per stack. Two stacks with the same tag can change each other's resources.
+
+## Before you start
+
+asplanned checks the plan first. Every created or changed resource must have the tag, and every changed or deleted one must have had it before. Tag existing resources once, outside asplanned.
+
+Some AWS actions can't be limited by tag. asplanned lists those as notes, and they stay limited to the account and region.
+
+## A new VPC's default resources
+
+`aws_default_security_group`, `aws_default_route_table` and `aws_default_network_acl` take over resources AWS creates with the VPC. With `--tag`, asplanned refuses them if the same plan creates the VPC, because they don't have the tag yet. Either:
+
+- apply the VPC first, with `terraform apply -target=<the VPC>`; or
+- stop managing them. In `terraform-aws-modules/vpc`:
+
+    ```hcl
+    manage_default_security_group = false
+    manage_default_network_acl    = false
+    manage_default_route_table    = false
+    ```
+
+## When an exact ARN isn't known
+
+Some [exactly mapped](limits.md) resources depend on a value asplanned can't follow, such as a `local` or a `data` source. Without `--tag`, those are refused. With it, these types fall back to the tag, with a note:
+
+- S3 bucket versioning, lifecycle, acceleration, request payment and Intelligent-Tiering;
+- CloudWatch log streams, metric filters, metric alarms and dashboards;
+- DynamoDB table items.
+
+!!! warning
+    A lifecycle configuration can expire objects. With this fallback, a provider could set one on any bucket that has the tag.

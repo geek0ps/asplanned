@@ -1,6 +1,6 @@
 # Design: asplanned for Azure and Google Cloud
 
-Status: Azure is built (preview, see the README); Google Cloud is a proposal.
+Status: Azure is built (preview, see [the guide](azure.md)); Google Cloud is a proposal.
 
 ## Why AWS was the easy case
 
