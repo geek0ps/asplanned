@@ -33,7 +33,7 @@ func TestModules(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, tag := range []Tag{{}, {"asplanned-coverage-run", "fixt00"}} {
-			res := Map(p, Target{Partition: "aws", Region: "eu-west-1", Account: "111122223333", Tag: tag})
+			res := Map(p, Target{Partition: "aws", Region: "eu-west-1", Account: "111122223333", Tag: tag, VPCsListed: true, ExistingVPCs: []string{"vpc-0e1"}})
 			mode := "no tag"
 			if tag.set() {
 				mode = "tag"

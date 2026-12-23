@@ -97,6 +97,7 @@ func cmdPolicy(args []string) error {
 	partition := fs.String("partition", "aws", "AWS partition")
 	boundary := fs.String("boundary", "", "permissions boundary policy ARN that every role the plan touches must have")
 	tagFlag := fs.String("tag", "", "KEY=VALUE tag that resources without exact ARNs must carry; their writes are limited to resources with it")
+	vpcs := fs.String("existing-vpcs", "", "comma-separated IDs of the VPCs that already exist in the region, or none; needed with --tag when the plan creates a VPC and manages its defaults")
 	auditOff := fs.String("allow-audit-off", "", "comma-separated resource addresses allowed to stop or delete audit logging (CloudTrail, GuardDuty, Config)")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -126,6 +127,12 @@ func cmdPolicy(args []string) error {
 		return err
 	}
 	target := awsmap.Target{Partition: *partition, Region: *region, Account: *account, Boundary: *boundary, Tag: tag}
+	if *vpcs != "" {
+		target.VPCsListed = true
+		if *vpcs != "none" {
+			target.ExistingVPCs = strings.Split(*vpcs, ",")
+		}
+	}
 	doc, _, err := build(p, target)
 	if err != nil {
 		return err
@@ -175,6 +182,26 @@ func parseExecFlags(args []string) (execOpts, error) {
 	}
 	o.cmdArgs = fs.Args()
 	return o, nil
+}
+
+// assumer gets sessions of the apply role, the way the flags say.
+func (o execOpts) assumer(runID string) runner.Assumer {
+	switch {
+	case o.githubOIDC:
+		return runner.FromWebIdentity{Role: o.role, Region: o.region, RunID: runID, Token: runner.GitHubToken()}
+	case o.tokenFile != "":
+		return runner.FromWebIdentity{Role: o.role, Region: o.region, RunID: runID, Token: runner.FileToken(o.tokenFile)}
+	}
+	return runner.FromRole{Role: o.role, Region: o.region, RunID: runID}
+}
+
+// existingVPCs lists the region's VPCs with a session that can do nothing else.
+func existingVPCs(ctx context.Context, region string, as runner.Assumer) ([]string, error) {
+	creds, err := readOnly(ctx, as, "ec2:DescribeVpcs")
+	if err != nil {
+		return nil, fmt.Errorf("listing the VPCs that already exist: %w", err)
+	}
+	return runner.VPCs(ctx, region, creds)
 }
 
 // runAsOpts are the flags for running Terraform as another OS user.
@@ -329,6 +356,13 @@ func cmdExec(args []string) error {
 		return err
 	}
 	target := awsmap.Target{Partition: partition, Region: o.region, Account: account, Boundary: o.boundary, Tag: tag}
+	ctx := context.Background()
+	if awsmap.NeedsExistingVPCs(p, target) {
+		if target.ExistingVPCs, err = existingVPCs(ctx, o.region, o.assumer(newRunID(string(js)))); err != nil {
+			return err
+		}
+		target.VPCsListed = true
+	}
 	doc, res, err := build(p, target)
 	if err != nil {
 		return err
@@ -341,15 +375,8 @@ func cmdExec(args []string) error {
 	if runner.MetadataReachable() {
 		fmt.Fprintln(os.Stderr, "asplanned: warning: the EC2 instance metadata service is reachable. A malicious provider could use it to get the instance role's credentials. Block it for this job.")
 	}
-	ctx := context.Background()
 	runID := newRunID(string(b))
-	var as runner.Assumer = runner.FromRole{Role: o.role, Region: o.region, RunID: runID}
-	switch {
-	case o.githubOIDC:
-		as = runner.FromWebIdentity{Role: o.role, Region: o.region, RunID: runID, Token: runner.GitHubToken()}
-	case o.tokenFile != "":
-		as = runner.FromWebIdentity{Role: o.role, Region: o.region, RunID: runID, Token: runner.FileToken(o.tokenFile)}
-	}
+	as := o.assumer(runID)
 
 	parts, err := sessionDocs(doc, partition, o.region)
 	if err != nil {

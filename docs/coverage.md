@@ -12,8 +12,8 @@ a small root module in `tests/coverage/scenarios/<cloud>/<name>/` that calls a p
 pinned to a commit SHA (not a tag, which can be moved), with providers pinned to exact versions
 and an OpenTofu lock file holding their checksums.
 
-- **AWS:** `terraform-aws-modules` vpc (no NAT gateways; the default security group, network ACL
-  and route table left unmanaged, which `--tag` refuses for a new VPC), vpc-nat (the same module
+- **AWS:** `terraform-aws-modules` vpc (no NAT gateways; it also manages the new VPC's default
+  security group, network ACL and route table), vpc-nat (the same module
   with a single NAT gateway and its Elastic IP; billable), security-group, s3-bucket, sqs, sns,
   lambda, dynamodb-table, iam (roles and policies), eventbridge, step-functions, ecr and
   cloudwatch (log group and metric filter; no alarms). Every resource carries the tag

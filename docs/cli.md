@@ -25,6 +25,7 @@ The policy goes to standard output. The summary and notes go to standard error.
 | `--partition` | AWS partition. Default: `aws`. |
 | `--tag KEY=VALUE` | [Limit by tag](tags.md). |
 | `--boundary ARN` | [Permissions boundary](iam.md#permissions-boundary) every role in the plan must have. |
+| `--existing-vpcs IDS` | VPCs that already exist in the region, separated by commas, or `none`. Needed with `--tag` when the plan [creates a VPC and manages its defaults](tags.md#a-new-vpcs-default-resources). |
 | `--allow-audit-off` | Resources [allowed to turn off audit logging](aws-sensitive-types.md#turning-off-audit-logging-allow-audit-off-addressaddress), separated by commas. |
 
 ## `asplanned exec`
