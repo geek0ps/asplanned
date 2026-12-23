@@ -17,6 +17,12 @@ Azure has no session policies, so there asplanned [grants temporary roles](azure
 
 [How tightly resources are limited](limits.md) explains the difference this makes.
 
+## What early experiments showed
+
+- **New resources have no ARN at plan time.** Exact names from the plan and a required tag both worked to allow only the planned ones, so asplanned uses both.
+- **Destroying needs unexpected writes,** such as `s3:PutBucketVersioning` before a bucket is deleted.
+- **CloudTrail misses some calls.** No SQS reads appeared in it, so it can't be the only source for working out which actions a provider needs.
+
 ## Design choices
 
 - **Stop when unsure.** An unknown resource type ends the run.

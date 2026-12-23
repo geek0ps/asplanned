@@ -22,7 +22,7 @@ asplanned exec --boundary arn:aws:iam::111122223333:policy/app-boundary \
 
 With `--boundary`:
 
-- roles can only be created, or given policies, if they have this boundary;
+- `iam:CreateRole`, `iam:PutRolePolicy`, `iam:AttachRolePolicy` and `iam:PutRolePermissionsBoundary` only work on roles that have this boundary;
 - every role in the plan must set `permissions_boundary` to it, or asplanned stops;
 - changes to the boundary policy itself are refused.
 
@@ -30,7 +30,7 @@ A provider can then never give a role more than the boundary allows.
 
 ## Passing roles
 
-`iam:PassRole` is only allowed for the role ARNs a resource names in the plan, such as a Lambda function's `role`.
+`iam:PassRole` is only allowed for the role ARNs a resource names in the plan, such as a Lambda function's `role`. A policy attachment can only attach the policy in the plan.
 
 ## Never granted
 

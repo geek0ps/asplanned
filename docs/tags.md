@@ -23,8 +23,8 @@ asplanned exec --tag managed-by=network-stack \
 
 ## What it enforces
 
-- **New resources** must be created with the tag.
-- **Changes and deletes** only work on resources that already have it, so the apply can't touch another stack's.
+- **New resources** must be created with the tag (`aws:RequestTag`).
+- **Changes and deletes** only work on resources that already have it (`aws:ResourceTag`), so the apply can't touch another stack's.
 - **Tagging** only works on resources that already have the tag or, for EC2, while creating them. The apply can't take over a resource by tagging it.
 - **Everything** stays in the run's account and region.
 
@@ -32,9 +32,11 @@ Use a different value per stack. Two stacks with the same tag can change each ot
 
 ## Before you start
 
-asplanned checks the plan first. Every created or changed resource must have the tag, and every changed or deleted one must have had it before. Tag existing resources once, outside asplanned.
+asplanned checks the plan first. Every created or changed resource must have the tag in `tags_all`, and every changed or deleted one must have had it before. Tag existing resources once, outside asplanned.
 
 Some AWS actions can't be limited by tag. asplanned lists those as notes, and they stay limited to the account and region.
+
+This was tested with a VPC, subnet, internet gateway, routes and a security group, created, updated and destroyed with Terraform and OpenTofu. In the same run, deleting an untagged VPC, creating a subnet in it, tagging it, and creating a VPC without the tag were all refused.
 
 ## A new VPC's default resources
 

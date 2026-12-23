@@ -12,7 +12,7 @@ The [GitHub Action](github-actions.md) does this for you. Elsewhere, run [`scrip
 sudo scripts/run-as-setup.sh tfrun
 ```
 
-It creates a user with no login shell and no sudo, blocks the cloud metadata endpoints for it with `iptables`, and creates the lock file `/run/asplanned/tfrun.lock`. `/run` is cleared on reboot, so run it again after one.
+It creates a user with no login shell and no sudo, blocks the EC2 and Azure metadata endpoints and Azure's WireServer for it with `iptables`, and creates the lock file `/run/asplanned/tfrun.lock`. `/run` is cleared on reboot, so run it again after one.
 
 Then:
 
@@ -31,9 +31,11 @@ You also need to make sure that:
 ## What Terraform gets
 
 - the scoped credentials;
-- `TF_*` variables, except registry tokens (`TF_TOKEN_*`) and the HTTP backend's login;
+- `TF_*` variables, except registry tokens (`TF_TOKEN_*`) and the HTTP backend's login (`TF_HTTP_USERNAME`, `TF_HTTP_PASSWORD`);
 - proxy and locale settings;
 - a fresh, empty `HOME`.
+
+Nothing is passed on the command line, which every user on the machine can read.
 
 If a private registry needs its token, name it:
 
@@ -45,7 +47,11 @@ asplanned exec --run-as tfrun --run-as-env TF_TOKEN_registry_example_com ...
 
 The user must exist only for asplanned, because **asplanned kills all of its processes before and after each run**. It refuses root, users with a login shell, users in groups that lead to root (such as `sudo`, `wheel` and `docker`), and users with any sudo rules.
 
-Two runs can't share the user at the same time; the second one is refused. asplanned also refuses to run if `/proc` is mounted with `hidepid`, because it couldn't check for leftover processes.
+To list the sudo rules, asplanned runs `sudo -n -l -U USER`, which needs its own user to be root or allowed sudo `ALL`. Otherwise it asks as the user itself, and refuses the user unless sudo says it has no rules.
+
+asplanned finds leftover processes by reading `/proc` itself, not with tools running as the user, which a leftover process could interfere with. The run fails if any process survives.
+
+Two runs can't share the user at the same time; the second one is refused, whoever starts it. The lock is `/run/asplanned/USER.lock`, which must exist and be owned by root. asplanned also refuses to run if `/proc` is mounted with `hidepid`, because it couldn't check for leftover processes.
 
 ## Without it
 

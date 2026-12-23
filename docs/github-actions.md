@@ -59,7 +59,9 @@ With `--github-oidc`, asplanned assumes the apply role straight from the OIDC to
 }
 ```
 
-The role also needs [a few permissions for asplanned itself](permissions.md).
+The role also needs [a few permissions for asplanned itself](permissions.md). asplanned uses a short session of this role, inside its own process only, to create and delete the [temporary policies](revocation.md). Terraform never sees that session.
+
+The OIDC request variables (`ACTIONS_ID_TOKEN_REQUEST_*`) and all `AWS_*` variables are removed before Terraform starts, so a provider can't get a token of its own.
 
 !!! note "Newer subject format"
     Some repositories send a subject with numeric IDs, such as `repo:OWNER@ID/REPO@ID:ref:refs/heads/main`. To see your prefix, run `gh api repos/OWNER/REPO/actions/oidc/customization/sub`. If AWS still refuses the token, CloudTrail's failed `AssumeRoleWithWebIdentity` event shows the exact subject GitHub sent.
@@ -73,7 +75,7 @@ If an earlier step already assumed a role, leave out `--github-oidc` and asplann
 | Input | Default | What it does |
 |---|---|---|
 | `version` | `latest` | Release to install, such as `v0.1.0-alpha.6`. |
-| `run-as` | `tfrun` | Linux only. The OS user Terraform runs as, created if needed. Set it to `""` to turn this off; `exec` then refuses to run without `--allow-same-user`. |
+| `run-as` | `tfrun` | Linux only. The OS user Terraform runs as, created if needed. The action refuses an existing user it didn't create, and closes the runner's home directory to it. Set it to `""` to turn this off; `exec` then refuses to run without `--allow-same-user`. |
 
 ## Cancelled jobs
 
