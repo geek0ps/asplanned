@@ -48,7 +48,7 @@ When the same plan creates the VPC, `asplanned exec` lists the VPCs in the regio
 - The limit is 150 VPCs in the region. Above that, apply the VPC first, with `terraform apply -target=<the VPC>`.
 - `asplanned policy` doesn't call AWS, so give it the list: `--existing-vpcs vpc-0123,vpc-4567`, or `--existing-vpcs none`.
 
-This needs a release after v0.1.0-alpha.7. Up to that version, asplanned refuses these plans: apply the VPC first, or stop managing its defaults.
+This needs v0.1.0-alpha.8 or later. Earlier versions refuse these plans.
 
 ## When an exact ARN isn't known
 

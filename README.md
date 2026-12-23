@@ -6,7 +6,7 @@ asplanned limits the credentials used for `terraform apply` (or `tofu apply`) to
 
 **[Documentation](https://geek0ps.github.io/asplanned/)** · [Quickstart](https://geek0ps.github.io/asplanned/quickstart/) · [GitHub Actions](https://geek0ps.github.io/asplanned/github-actions/) · [Threat model](https://geek0ps.github.io/asplanned/threat-model/)
 
-> **Status: early development.** Don't use it in production yet. `asplanned policy` and `asplanned exec` work: a weekly CI run applies, updates and destroys 12 `terraform-aws-modules` modules on real AWS (all passing as of v0.1.0-alpha.6). v0.1 is planned for January 2027.
+> **Status: early development.** Don't use it in production yet. `asplanned policy` and `asplanned exec` work: a weekly CI run applies, updates and destroys 12 `terraform-aws-modules` modules on real AWS (all passing as of v0.1.0-alpha.7). v0.1 is planned for January 2027.
 
 ## Why
 
