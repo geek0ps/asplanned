@@ -40,16 +40,15 @@ This was tested with a VPC, subnet, internet gateway, routes and a security grou
 
 ## A new VPC's default resources
 
-`aws_default_security_group`, `aws_default_route_table` and `aws_default_network_acl` take over resources AWS creates with the VPC. With `--tag`, asplanned refuses them if the same plan creates the VPC, because they don't have the tag yet. Either:
+`aws_default_security_group`, `aws_default_route_table` and `aws_default_network_acl` take over resources AWS creates with the VPC. They don't have your tag when Terraform first changes them, so the tag can't limit those writes.
 
-- apply the VPC first, with `terraform apply -target=<the VPC>`; or
-- stop managing them. In `terraform-aws-modules/vpc`:
+When the same plan creates the VPC, `asplanned exec` lists the VPCs in the region before the run, and only allows changes to the default resources of VPCs that aren't on the list. The defaults of every VPC that already existed stay out of reach. The apply role needs `ec2:DescribeVpcs`.
 
-    ```hcl
-    manage_default_security_group = false
-    manage_default_network_acl    = false
-    manage_default_route_table    = false
-    ```
+- If someone else creates a VPC in the same region during the run, its default resources aren't protected from that run.
+- The limit is 150 VPCs in the region. Above that, apply the VPC first, with `terraform apply -target=<the VPC>`.
+- `asplanned policy` doesn't call AWS, so give it the list: `--existing-vpcs vpc-0123,vpc-4567`, or `--existing-vpcs none`.
+
+This needs a release after v0.1.0-alpha.7. Up to that version, asplanned refuses these plans: apply the VPC first, or stop managing its defaults.
 
 ## When an exact ARN isn't known
 

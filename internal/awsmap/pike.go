@@ -91,6 +91,20 @@ func detachedEIPGrant(t Target) Grant {
 	}
 }
 
+// goneAssociationGrant allows disassociating a route table association that no
+// longer exists. DescribeRouteTables can still list one for a moment after it
+// is removed, and the provider then removes it again as it deletes the route
+// table. As with detachedEIPGrant, AWS authorizes that against "*/*" with no
+// ec2:RouteTableID, and then says it isn't found, which the provider ignores.
+// An association that exists is checked on its route table, which has the key.
+func goneAssociationGrant(t Target) Grant {
+	return Grant{
+		Actions:   []string{"ec2:DisassociateRouteTable"},
+		Resources: []string{fmt.Sprintf("arn:%s:ec2:%s:%s:*/*", t.Partition, t.Region, t.Account)},
+		Condition: map[string]map[string][]string{"Null": {"ec2:RouteTableID": {"true"}}},
+	}
+}
+
 // stateOnlyDelete lists types whose destroy only removes them from state.
 var stateOnlyDelete = map[string]bool{
 	"aws_vpc_security_group_rules_exclusive": true,

@@ -21,6 +21,10 @@ type Target struct {
 	Boundary string
 	// Tag, if set, limits actions-only resources to ones carrying this tag.
 	Tag Tag
+	// ExistingVPCs are the IDs of the VPCs in the region before the run, and
+	// VPCsListed says they were looked up. See NeedsExistingVPCs.
+	ExistingVPCs []string
+	VPCsListed   bool
 }
 
 // Grant is a set of actions allowed on a set of resources, optionally with an
@@ -167,6 +171,8 @@ func Map(p *tfplan.Plan, t Target) Result {
 				}
 				if op == tfplan.OpDelete {
 					res.Notes = append(res.Notes, Problem{rc.Address, "destroying it only removes it from Terraform state, so it needs no AWS permissions"})
+				} else if tier == TierTagged {
+					res.Notes = append(res.Notes, Problem{rc.Address, "limited to VPCs created after the run starts, because AWS creates it without the tag"})
 				}
 				return true
 			}
@@ -233,6 +239,9 @@ func Map(p *tfplan.Plan, t Target) Result {
 			}
 			if rc.Type == "aws_eip" && op == tfplan.OpDelete {
 				res.Grants = append(res.Grants, detachedEIPGrant(t))
+			}
+			if (rc.Type == "aws_route_table" || rc.Type == "aws_route_table_association") && op == tfplan.OpDelete {
+				res.Grants = append(res.Grants, goneAssociationGrant(t))
 			}
 			tier := TierActions
 			if t.Tag.set() {

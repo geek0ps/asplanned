@@ -52,6 +52,7 @@ Add these if your plans use them:
 | If you use | Add |
 |---|---|
 | `--verify-events` | `cloudtrail:LookupEvents` |
+| `--tag`, with a plan that [creates a VPC and manages its defaults](tags.md#a-new-vpcs-default-resources) | `ec2:DescribeVpcs` |
 | KMS keys | `kms:ListKeys`, `kms:DescribeKey`, `kms:ListResourceTags`, `kms:GetKeyPolicy` |
 | CloudTrail trails | `cloudtrail:GetTrail`, `cloudtrail:GetTrailStatus`, `cloudtrail:GetEventSelectors` |
 | GuardDuty | `guardduty:ListDetectors`, `guardduty:GetDetector` |

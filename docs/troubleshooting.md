@@ -9,7 +9,7 @@ asplanned found something it can't limit safely, so nothing was run. Each line n
 | Message | What to do |
 |---|---|
 | `resource type … is not supported yet` | Apply that resource with another role, and [open an issue](https://github.com/geek0ps/asplanned/issues). |
-| `it adopts the default … of a VPC that doesn't exist yet` | [Apply the VPC first, or stop managing its defaults](tags.md#a-new-vpcs-default-resources). |
+| `it adopts the default … of a VPC` | [How asplanned limits a VPC's defaults](tags.md#a-new-vpcs-default-resources). |
 | `its tags aren't known until apply` | With `--tag`, set the tag with a value that's known at plan time, usually through `default_tags`. |
 | A name or ARN isn't known | Use a fixed name, or pass [`--tag`](tags.md#when-an-exact-arn-isnt-known). |
 
