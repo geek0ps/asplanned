@@ -13,7 +13,8 @@ pinned to a commit SHA (not a tag, which can be moved), with providers pinned to
 and an OpenTofu lock file holding their checksums.
 
 - **AWS:** `terraform-aws-modules` vpc (no NAT gateways; the default security group, network ACL
-  and route table left unmanaged, which `--tag` refuses for a new VPC), security-group, s3-bucket, sqs, sns,
+  and route table left unmanaged, which `--tag` refuses for a new VPC), vpc-nat (the same module
+  with a single NAT gateway and its Elastic IP; billable), security-group, s3-bucket, sqs, sns,
   lambda, dynamodb-table, iam (roles and policies), eventbridge, step-functions, ecr and
   cloudwatch (log group and metric filter; no alarms). Every resource carries the tag
   `asplanned-coverage-run=<run id>` through `default_tags`, and asplanned runs with `--tag` for it
@@ -24,7 +25,9 @@ and an OpenTofu lock file holding their checksums.
   scenarios share one resource group, created first through asplanned on its own (asplanned
   refuses a plan that creates a group and resources in it) and destroyed last.
 
-Only scenarios marked `free` run by default. Everything is named `asplanned-coverage-ci-<run id>-…`.
+Only scenarios marked `free` run by default; `--include-billable` adds the rest. The weekly CI run
+passes `--include-billable`, so `vpc-nat` (a NAT gateway, a few cents an hour) runs there too.
+Everything is named `asplanned-coverage-ci-<run id>-…`.
 
 For each scenario `run.sh` runs `plan` → `asplanned exec … apply` → `plan` with `stage=update` →
 `asplanned exec … apply` → `plan -destroy` → `asplanned exec … apply`. The destroy runs even if
@@ -261,7 +264,8 @@ in the sandbox account. Also add, in the AWS organization:
 
   GitHub's `sts:AssumeRoleWithWebIdentity` isn't affected;
 - a budget with an alert (the sandbox uses $5 a month, alerting at 80%). `PowerUserAccess` can
-  still start expensive resources in eu-west-1. A full run of the free scenarios costs cents.
+  still start expensive resources in eu-west-1. A full run of the free scenarios costs cents; the
+  weekly run also creates one NAT gateway (`vpc-nat`), billed per hour, for a few minutes.
 
 #### Azure (sandbox subscription)
 
