@@ -231,6 +231,9 @@ func Map(p *tfplan.Plan, t Target) Result {
 			} else if note != "" {
 				res.Notes = append(res.Notes, Problem{rc.Address, note})
 			}
+			if rc.Type == "aws_eip" && op == tfplan.OpDelete {
+				res.Grants = append(res.Grants, detachedEIPGrant(t))
+			}
 			tier := TierActions
 			if t.Tag.set() {
 				tier = TierTagged

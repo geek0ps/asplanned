@@ -2,6 +2,7 @@ package awsmap
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -115,5 +116,101 @@ func TestExactActionsExist(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// These actions create a resource type that their name doesn't match, so the
+// new resource must be checked by its request tag: it has no tag yet.
+func TestTagGrantsCreatedUnderAnotherName(t *testing.T) {
+	target := Target{Partition: "aws", Region: "eu-west-1", Account: "111122223333", Tag: Tag{Key: "stack", Value: "demo"}}
+	for action, typ := range map[string]string{
+		"ec2:AllocateAddress":                       "elastic-ip",
+		"ec2:AllocateHosts":                         "dedicated-host",
+		"ec2:CreateFlowLogs":                        "vpc-flow-log",
+		"ec2:CreateInstanceExportTask":              "export-instance-task",
+		"ec2:CreateManagedPrefixList":               "prefix-list",
+		"ec2:CreatePublicIpv4Pool":                  "ipv4pool-ec2",
+		"ec2:CreateTransitGatewayConnect":           "transit-gateway-attachment",
+		"ec2:CreateTransitGatewayPeeringAttachment": "transit-gateway-attachment",
+		"ec2:CreateTransitGatewayVpcAttachment":     "transit-gateway-attachment",
+		"ec2:CreateVpcEndpointServiceConfiguration": "vpc-endpoint-service",
+		"ec2:RequestSpotFleet":                      "spot-fleet-request",
+		"ec2:RequestSpotInstances":                  "spot-instances-request",
+	} {
+		gs, _ := tagGrants([]string{action}, target)
+		found := false
+		for _, g := range gs {
+			for _, r := range g.Resources {
+				if !strings.Contains(r, ":"+typ+"/") {
+					// Anything else the action uses must already have the tag.
+					if g.Condition["StringEquals"]["aws:RequestTag/stack"] != nil {
+						t.Errorf("%s: %s is treated as created", action, r)
+					}
+					continue
+				}
+				found = true
+				if g.Condition["StringEquals"]["aws:RequestTag/stack"] == nil || g.Condition["StringEquals"]["aws:ResourceTag/stack"] != nil {
+					t.Errorf("%s on %s: condition %v, want only aws:RequestTag", action, r, g.Condition)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("%s: no grant for %s", action, typ)
+		}
+	}
+}
+
+func TestPikeReadsAreAdded(t *testing.T) {
+	for typ, reads := range pikeReads {
+		for _, r := range reads {
+			if !IsRead(r) {
+				t.Errorf("%s: %s is not a read", typ, r)
+			}
+			acts, ok := pikeActions(tfplan.ResourceChange{Type: typ}, tfplan.OpCreate)
+			if !ok || !slices.Contains(acts, r) {
+				t.Errorf("%s: %s is not allowed on create", typ, r)
+			}
+		}
+	}
+}
+
+// Every rule that allows detaching an address must be limited to the planned
+// one, or apply only when AWS finds no address at all.
+func TestDestroyEIPDetachesOnlyThePlannedAddress(t *testing.T) {
+	const eip = "arn:aws:ec2:eu-west-1:111122223333:elastic-ip/eipalloc-1"
+	before := map[string]any{
+		"allocation_id": "eipalloc-1", "id": "eipalloc-1", "association_id": "eipassoc-1", "arn": eip,
+		"tags_all": map[string]any{"stack": "demo"},
+	}
+	p := &tfplan.Plan{ResourceChanges: []tfplan.ResourceChange{{
+		Address: "aws_eip.nat", Mode: "managed", Type: "aws_eip", Name: "nat",
+		ProviderName: "registry.terraform.io/hashicorp/aws",
+		Change:       tfplan.Change{Actions: []string{"delete"}, Before: before},
+	}}}
+	for name, tag := range map[string]Tag{"NoTag": {}, "Tag": {Key: "stack", Value: "demo"}} {
+		t.Run(name, func(t *testing.T) {
+			res := Map(p, Target{Partition: "aws", Region: "eu-west-1", Account: "111122223333", Tag: tag})
+			if len(res.Problems) > 0 {
+				t.Fatalf("problems: %v", res.Problems)
+			}
+			detached := false
+			for _, g := range res.Grants {
+				if !slices.Contains(g.Actions, "ec2:DisassociateAddress") {
+					continue
+				}
+				if slices.Contains(g.Condition["Null"]["ec2:AllocationId"], "true") {
+					detached = true
+					continue
+				}
+				for _, r := range g.Resources {
+					if r != eip && !strings.Contains(r, ":network-interface/") {
+						t.Errorf("DisassociateAddress is allowed on %s", r)
+					}
+				}
+			}
+			if !detached {
+				t.Error("an address that is already detached can't be destroyed")
+			}
+		})
 	}
 }

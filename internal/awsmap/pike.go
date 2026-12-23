@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	_ "embed"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"sort"
 	"strings"
@@ -49,6 +50,16 @@ func pikeTable() map[string]pikeEntry {
 				pikeTypes[k] = v
 			}
 		}
+		for k, reads := range pikeReads {
+			e := pikeTypes[k]
+			for _, l := range []*[]string{&e.Apply, &e.Modify, &e.Destroy} {
+				// An empty list means pike has no data for the operation.
+				if len(*l) > 0 {
+					*l = append(slices.Clip(*l), reads...)
+				}
+			}
+			pikeTypes[k] = e
+		}
 	})
 	return pikeTypes
 }
@@ -59,6 +70,25 @@ var pikeMissing = map[string]pikeEntry{
 	"aws_vpc_security_group_rules_exclusive": {
 		Apply: []string{"ec2:DescribeSecurityGroupRules", "ec2:DescribeSecurityGroups", "ec2:RevokeSecurityGroupIngress", "ec2:RevokeSecurityGroupEgress"},
 	},
+}
+
+// pikeReads adds reads the provider makes that pike's data leaves out. Each
+// was seen denied in a live run.
+var pikeReads = map[string][]string{
+	"aws_eip": {"ec2:DescribeAddressesAttribute"},
+}
+
+// detachedEIPGrant allows disassociating an Elastic IP that is no longer
+// associated. Deleting a NAT gateway detaches its address, but the provider
+// still disassociates it by the old association ID. AWS then finds no address
+// and authorizes the call against "*/*" with no ec2:AllocationId.
+// Any address that exists has that key, so this never detaches one.
+func detachedEIPGrant(t Target) Grant {
+	return Grant{
+		Actions:   []string{"ec2:DisassociateAddress"},
+		Resources: []string{fmt.Sprintf("arn:%s:ec2:%s:%s:*/*", t.Partition, t.Region, t.Account)},
+		Condition: map[string]map[string][]string{"Null": {"ec2:AllocationId": {"true"}}},
+	}
 }
 
 // stateOnlyDelete lists types whose destroy only removes them from state.

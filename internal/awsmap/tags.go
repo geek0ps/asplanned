@@ -92,13 +92,27 @@ func (t Tag) set() bool { return t.Key != "" }
 // createVerbs start the names of actions that create the resource they name.
 var createVerbs = []string{"Create", "Run", "Allocate", "Import", "Copy", "Register", "Request", "Purchase", "Put"}
 
-// alsoCreated lists resource types an action creates besides the one it
-// names, such as the volumes and network interfaces RunInstances creates.
+// alsoCreated lists the resource types an action creates when they aren't
+// just the one it names: RunInstances also creates volumes and network
+// interfaces, and AllocateAddress creates an elastic-ip.
 var alsoCreated = map[string][]string{
 	"ec2:runinstances": {"instance", "volume", "network-interface", "spot-instances-request", "elastic-gpu"},
 	// Security group rules are created by authorizing them.
 	"ec2:authorizesecuritygroupingress": {"security-group-rule"},
 	"ec2:authorizesecuritygroupegress":  {"security-group-rule"},
+	// Actions whose name differs from the type they create.
+	"ec2:allocateaddress":                       {"elastic-ip"},
+	"ec2:allocatehosts":                         {"dedicated-host"},
+	"ec2:createflowlogs":                        {"vpc-flow-log"},
+	"ec2:createinstanceexporttask":              {"export-instance-task"},
+	"ec2:createmanagedprefixlist":               {"prefix-list"},
+	"ec2:createpublicipv4pool":                  {"ipv4pool-ec2"},
+	"ec2:createtransitgatewayconnect":           {"transit-gateway-attachment"},
+	"ec2:createtransitgatewaypeeringattachment": {"transit-gateway-attachment"},
+	"ec2:createtransitgatewayvpcattachment":     {"transit-gateway-attachment"},
+	"ec2:createvpcendpointserviceconfiguration": {"vpc-endpoint-service"},
+	"ec2:requestspotfleet":                      {"spot-fleet-request"},
+	"ec2:requestspotinstances":                  {"spot-instances-request"},
 }
 
 // childTypes are resource types that only exist inside a parent the same
