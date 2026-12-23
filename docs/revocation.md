@@ -12,13 +12,13 @@ asplanned doesn't take that on trust. Before the run it checks that a harmless c
 asplanned: deleted 1 temporary policies; the scoped credentials were refused 9s later
 ```
 
-The check of IAM against the plan then runs with a separate read-only session.
+The check of IAM against the plan then runs with a separate read-only session. At the end, asplanned deletes the policies again in case something re-created one, and fails the run if it had to.
 
 `--duration` is the upper limit if revoking fails. It's 15 minutes by default.
 
 ## If you cancel
 
-On Ctrl-C or `SIGTERM`, Terraform gets 5 seconds to stop. asplanned then revokes the credentials whether or not it has. A second signal revokes them at once.
+On Ctrl-C or `SIGTERM`, Terraform gets 5 seconds to stop. asplanned then revokes the credentials whether or not it has. A second signal revokes them at once. On Azure, `exec` removes its role assignments in the same way.
 
 If asplanned itself is killed with `SIGKILL`, it can't revoke anything, and the session lasts until it expires. The leftover policies under `/asplanned/` aren't attached to anything, so they grant nothing, and you can delete them.
 
@@ -32,4 +32,4 @@ Revoking can cut Terraform off before it has saved its state. If that happens:
 
 ## Large plans
 
-A managed policy holds 6,144 characters. asplanned splits bigger plans across up to 10 of them, which is the most AWS allows for a session.
+An inline session policy holds 2,048 characters; a managed policy holds 6,144. asplanned splits bigger plans across up to 10 of them, which is the most AWS allows for a session.

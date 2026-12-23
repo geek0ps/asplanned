@@ -321,7 +321,7 @@ func warnGranterCache() {
 	}
 	for _, f := range []string{"msal_token_cache.json", "msal_token_cache.bin", "accessTokens.json", "service_principal_entries.json"} {
 		if _, err := os.Stat(filepath.Join(dir, f)); err == nil {
-			fmt.Fprintf(os.Stderr, "asplanned: warning: the granter's Azure CLI login is in %s, readable by Terraform's providers as the same OS user; in CI, grant in a separate job or run the apply as another user (see the README)\n", dir)
+			fmt.Fprintf(os.Stderr, "asplanned: warning: the granter's Azure CLI login is in %s, readable by Terraform's providers as the same OS user; in CI, grant in a separate job or run the apply as another user (see https://geek0ps.github.io/asplanned/run-as/)\n", dir)
 			return
 		}
 	}
