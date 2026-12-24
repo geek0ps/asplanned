@@ -6,7 +6,7 @@ An Azure token carries all of its identity's permissions, and there is no way to
 
 **The apply identity** is an app registration with **no role assignments**. Terraform runs as this one. asplanned refuses to start if it has any.
 
-**The granter** is you, or your CI's identity. It needs permission to create custom roles and role assignments in the subscription. To check that the plan doesn't give the apply identity access through a group or a service principal, it also needs to [read the directory](azure-types.md). Limit it with Azure's [constrained delegation](https://learn.microsoft.com/azure/role-based-access-control/delegate-role-assignments-overview), so it can only assign roles to the apply identity.
+**The granter** is you, or your CI's identity. It needs permission to create custom roles and role assignments in the subscription. Limit it with Azure's [constrained delegation](https://learn.microsoft.com/azure/role-based-access-control/delegate-role-assignments-overview), so it can only assign roles to the apply identity.
 
 ## Apply
 

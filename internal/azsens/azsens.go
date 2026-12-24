@@ -26,7 +26,7 @@ type API interface {
 	Assignments(ctx context.Context, scope string) ([]azrun.Assignment, error)
 }
 
-// Directory is what azsens needs from Microsoft Entra, as the granter.
+// Directory is what azsens needs from Microsoft Entra.
 type Directory interface {
 	MemberOf(ctx context.Context, sp string, groups []string) ([]string, error)
 	Owned(ctx context.Context, sp string) ([]string, error)
@@ -281,7 +281,7 @@ func Vet(ctx context.Context, api API, res azmap.Result, o Options) (*Checked, [
 	if len(problems) == 0 {
 		indirect, err := indirectSelfGrants(ctx, chk.RoleAssignments, o)
 		if errors.Is(err, azrun.ErrNoDirectoryAccess) {
-			chk.Warnings = append(chk.Warnings, "couldn't check whether the apply identity is in, or owns, a principal the plan assigns a role to: "+err.Error()+". Let the granter read the directory (Microsoft Graph Application.Read.All and GroupMember.Read.All), or check it yourself")
+			chk.Warnings = append(chk.Warnings, "couldn't check whether the apply identity is in, or owns, a principal the plan assigns a role to: "+err.Error()+". Let the granter read the directory (Microsoft Graph Application.Read.All), or check it yourself")
 		} else if err != nil {
 			return nil, nil, fmt.Errorf("checking the plan's principals in Microsoft Entra: %w", err)
 		}

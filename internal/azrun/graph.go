@@ -103,3 +103,30 @@ func (g *Graph) AppID(ctx context.Context, sp string) (string, error) {
 	_, err := g.do(ctx, http.MethodGet, "/v1.0/servicePrincipals/"+sp+"?$select=appId", nil, &out)
 	return out.AppID, err
 }
+
+// Directory asks each identity in turn, until one may read what is asked.
+type Directory []*Graph
+
+func ask[T any](d Directory, f func(*Graph) (T, error)) (T, error) {
+	var none T
+	err := ErrNoDirectoryAccess
+	for _, g := range d {
+		var v T
+		if v, err = f(g); err == nil || !errors.Is(err, ErrNoDirectoryAccess) {
+			return v, err
+		}
+	}
+	return none, err
+}
+
+func (d Directory) MemberOf(ctx context.Context, sp string, groups []string) ([]string, error) {
+	return ask(d, func(g *Graph) ([]string, error) { return g.MemberOf(ctx, sp, groups) })
+}
+
+func (d Directory) Owned(ctx context.Context, sp string) ([]string, error) {
+	return ask(d, func(g *Graph) ([]string, error) { return g.Owned(ctx, sp) })
+}
+
+func (d Directory) AppID(ctx context.Context, sp string) (string, error) {
+	return ask(d, func(g *Graph) (string, error) { return g.AppID(ctx, sp) })
+}

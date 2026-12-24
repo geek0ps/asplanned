@@ -162,7 +162,10 @@ func cmdExecAzure(args []string) error {
 	if err := granter.Check(ctx, res.Checks); err != nil {
 		return fmt.Errorf("refusing to grant:\n%w", err)
 	}
-	opts := azsens.Options{Subscription: *sub, ApplyPrincipal: principal, ApplyClientID: *clientID, AllowPrivileged: *allowPrivileged, Directory: azrun.NewGraph(granterCred)}
+	// A service principal may read its own groups and what it owns without
+	// any permission, so ask as the apply identity first.
+	directory := azrun.Directory{azrun.NewGraph(applyCred), azrun.NewGraph(granterCred)}
+	opts := azsens.Options{Subscription: *sub, ApplyPrincipal: principal, ApplyClientID: *clientID, AllowPrivileged: *allowPrivileged, Directory: directory}
 	chk, problems, err := azsens.Vet(ctx, granter, res, opts)
 	if err != nil {
 		return err

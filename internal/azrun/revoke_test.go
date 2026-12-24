@@ -129,3 +129,26 @@ func TestGraph(t *testing.T) {
 		t.Error("followed a link to another host")
 	}
 }
+
+// The next identity is asked only when one may not read the directory.
+func TestDirectoryAsksTheNextIdentity(t *testing.T) {
+	codes := []int{http.StatusForbidden, http.StatusOK}
+	calls := 0
+	g := fakeGraph(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(codes[calls])
+		calls++
+		fmt.Fprint(w, `{"value":[{"id":"o"}]}`)
+	})
+	d := Directory{g, g}
+	if ids, err := d.Owned(context.Background(), "sp"); err != nil || !slices.Equal(ids, []string{"o"}) {
+		t.Errorf("got %v, %v", ids, err)
+	}
+	codes, calls = []int{http.StatusForbidden, http.StatusForbidden}, 0
+	if _, err := d.Owned(context.Background(), "sp"); !errors.Is(err, ErrNoDirectoryAccess) {
+		t.Errorf("neither may read: %v", err)
+	}
+	codes, calls = []int{http.StatusBadRequest}, 0
+	if _, err := d.Owned(context.Background(), "sp"); err == nil || errors.Is(err, ErrNoDirectoryAccess) || calls != 1 {
+		t.Errorf("another failure: %v after %d calls", err, calls)
+	}
+}
