@@ -19,7 +19,7 @@ steps:
 
   # Installs asplanned. On Linux it also creates the user Terraform runs as
   # (tfrun) and sets ASPLANNED_RUN_AS=tfrun.
-  - uses: geek0ps/asplanned@v0.1.0-alpha.8
+  - uses: geek0ps/asplanned@v0.1.0-alpha.9
 
   # Plan as tfrun, in a fresh directory outside the runner's home.
   - run: |
@@ -74,7 +74,7 @@ If an earlier step already assumed a role, leave out `--github-oidc` and asplann
 
 | Input | Default | What it does |
 |---|---|---|
-| `version` | `latest` | Release to install, such as `v0.1.0-alpha.8`. |
+| `version` | `latest` | Release to install, such as `v0.1.0-alpha.9`. |
 | `run-as` | `tfrun` | Linux only. The OS user Terraform runs as, created if needed. The action refuses an existing user it didn't create, and closes the runner's home directory to it. Set it to `""` to turn this off; `exec` then refuses to run without `--allow-same-user`. |
 
 ## Cancelled jobs
