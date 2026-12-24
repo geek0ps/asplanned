@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 
+	"github.com/geek0ps/asplanned/internal/azmap"
 	"github.com/geek0ps/asplanned/internal/azrun"
 	"github.com/geek0ps/asplanned/internal/tfplan"
 )
@@ -34,31 +36,88 @@ type Snapshot struct {
 }
 
 // Settings compared after the run, by ARM property path (under
-// properties). azmap records the plan's values for them.
-var (
-	accountSettings = []string{"allowBlobPublicAccess", "allowSharedKeyAccess", "publicNetworkAccess", "networkAcls.defaultAction", "isLocalUserEnabled", "isSftpEnabled", "azureFilesIdentityBasedAuthentication.defaultSharePermission"}
-)
+// properties), with what Azure does when the property is missing ("" if
+// that isn't documented). azmap records the plan's values for them.
+var accountSettings = map[string]string{
+	"allowBlobPublicAccess":     "false",
+	"allowSharedKeyAccess":      "true",
+	"publicNetworkAccess":       "Enabled",
+	"networkAcls.defaultAction": "Allow",
+	"isLocalUserEnabled":        "",
+	"isSftpEnabled":             "false",
+	"azureFilesIdentityBasedAuthentication.defaultSharePermission": "None",
+	"minimumTlsVersion":                          "",
+	"isNfsV3Enabled":                             "false",
+	"allowCrossTenantReplication":                "",
+	"supportsHttpsTrafficOnly":                   "true",
+	"defaultToOAuthAuthentication":               "false",
+	"allowedCopyScope":                           "",
+	"encryption.requireInfrastructureEncryption": "false",
+	"sasPolicy.sasExpirationPeriod":              "",
+	"sasPolicy.expirationAction":                 "",
+	"keyPolicy.keyExpirationPeriodInDays":        "",
+	"encryption.identity.userAssignedIdentity":   "",
+}
 
-// readSettings reads properties.<path> for each path, as strings.
-func readSettings(raw json.RawMessage, paths []string) map[string]string {
+// emptyByDefault: settings a new account doesn't have unless they were asked
+// for, so one the plan leaves out must be empty.
+var emptyByDefault = []string{
+	"networkAcls.ipRules", "networkAcls.virtualNetworkRules", "networkAcls.resourceAccessRules",
+	"encryption.key", "encryption.identity.userAssignedIdentity",
+}
+
+// readSettings reads an account's settings as strings. Missing ones get
+// their default, if it is known.
+func readSettings(raw json.RawMessage) (map[string]string, error) {
 	var doc struct {
 		Properties map[string]any `json:"properties"`
 	}
-	out := map[string]string{}
-	if json.Unmarshal(raw, &doc) != nil {
-		return out
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return nil, err
 	}
-	for _, p := range paths {
+	at := func(path string) any {
 		var v any = doc.Properties
-		for _, k := range strings.Split(p, ".") {
+		for _, k := range strings.Split(path, ".") {
 			m, _ := v.(map[string]any)
 			v = m[k]
 		}
-		if v != nil {
-			out[p] = fmt.Sprint(v)
+		return v
+	}
+	text := func(path string) string {
+		if v := at(path); v != nil {
+			return fmt.Sprint(v)
+		}
+		return ""
+	}
+	out := map[string]string{}
+	for p, missing := range accountSettings {
+		if out[p] = text(p); out[p] == "" {
+			out[p] = missing
 		}
 	}
-	return out
+	list := func(path, field string) string {
+		l, _ := at(path).([]any)
+		var vals []string
+		for _, e := range l {
+			if m, ok := e.(map[string]any); ok {
+				vals = append(vals, fmt.Sprint(m[field]))
+			}
+		}
+		return azmap.JoinList(vals)
+	}
+	out["networkAcls.ipRules"] = list("networkAcls.ipRules", "value")
+	out["networkAcls.virtualNetworkRules"] = list("networkAcls.virtualNetworkRules", "id")
+	out["networkAcls.resourceAccessRules"] = list("networkAcls.resourceAccessRules", "resourceId")
+	out["networkAcls.bypass"] = strings.TrimPrefix(azmap.JoinList(strings.Split(text("networkAcls.bypass"), ",")), "none")
+	out["encryption.identity.userAssignedIdentity"] = azmap.JoinList([]string{out["encryption.identity.userAssignedIdentity"]})
+	// The customer-managed key as one URL, as the plan has it. Azure adds
+	// the version in use when none is set; that one isn't compared.
+	out["encryption.key"] = ""
+	if strings.EqualFold(text("encryption.keySource"), "Microsoft.Keyvault") {
+		const kv = "encryption.keyvaultproperties."
+		out["encryption.key"] = azmap.JoinList([]string{strings.TrimSuffix(text(kv+"keyvaulturi"), "/") + "/keys/" + text(kv+"keyname") + "/" + text(kv+"keyversion")})
+	}
+	return out, nil
 }
 
 // Take reads the state the checked plan can change, as the granter.
@@ -94,7 +153,11 @@ func Take(ctx context.Context, api API, chk *Checked) (*Snapshot, error) {
 			s.Accounts[strings.ToLower(a.ID)] = nil
 			continue
 		}
-		s.Accounts[strings.ToLower(a.ID)] = readSettings(raw, accountSettings)
+		set, err := readSettings(raw)
+		if err != nil {
+			return nil, fmt.Errorf("reading %s: %w", a.ID, err)
+		}
+		s.Accounts[strings.ToLower(a.ID)] = set
 	}
 	for typ, groups := range chk.Groups {
 		v := storageAPI
@@ -127,8 +190,9 @@ func Take(ctx context.Context, api API, chk *Checked) (*Snapshot, error) {
 }
 
 // compareSettings reports settings that changed to something the plan
-// doesn't set. before is nil for a resource the run created.
-func compareSettings(id string, before, after, planned map[string]string) []string {
+// doesn't set. before is nil for a resource the run created. unknown are
+// settings whose planned value isn't known.
+func compareSettings(id string, before, after, planned map[string]string, unknown []string) []string {
 	var out []string
 	var keys []string
 	for k := range after {
@@ -137,14 +201,17 @@ func compareSettings(id string, before, after, planned map[string]string) []stri
 	sort.Strings(keys)
 	for _, k := range keys {
 		a := after[k]
-		if before != nil && strings.EqualFold(before[k], a) {
+		if slices.Contains(unknown, k) || (before != nil && strings.EqualFold(before[k], a)) {
 			continue
 		}
 		p, ok := planned[k]
-		if before == nil && !ok {
+		if before == nil && !ok && (a == "" || !slices.Contains(emptyByDefault, k)) {
 			continue // a default the plan leaves alone
 		}
-		if !strings.EqualFold(p, a) {
+		if !ok || !strings.EqualFold(p, a) {
+			if a == "" {
+				a = "empty"
+			}
 			out = append(out, fmt.Sprintf("%s: %s is %s, which the plan doesn't set", id, k, a))
 		}
 	}
@@ -258,7 +325,7 @@ func Verify(before, after *Snapshot, chk *Checked, ours []string, o Options) []s
 	for _, acc := range chk.Accounts {
 		k := strings.ToLower(acc.ID)
 		if a := after.Accounts[k]; a != nil {
-			out = append(out, compareSettings(acc.ID, before.Accounts[k], a, acc.Settings)...)
+			out = append(out, compareSettings(acc.ID, before.Accounts[k], a, acc.Settings, acc.Unknown)...)
 		}
 	}
 	planned := map[string]bool{}

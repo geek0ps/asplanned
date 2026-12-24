@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -56,10 +57,16 @@ type RoleAssignment struct {
 // the planned values of its access settings (ARM property paths), compared
 // after the run.
 type Account struct {
-	ID       string
-	Created  bool
-	Deleted  bool
+	ID      string
+	Created bool
+	Deleted bool
+	//
+	// A setting the plan leaves out is missing. "" means the plan sets it to
+	// nothing, such as no IP rules.
 	Settings map[string]string
+	// Unknown: settings the configuration sets to something not known until
+	// apply.
+	Unknown []string
 }
 
 // onOff turns a planned bool into Azure's Enabled/Disabled.
@@ -112,7 +119,161 @@ func accountSettings(after map[string]any) map[string]string {
 		"isLocalUserEnabled":        boolStr(after["local_user_enabled"]),
 		"isSftpEnabled":             boolStr(after["sftp_enabled"]),
 		"azureFilesIdentityBasedAuthentication.defaultSharePermission": str(first(after, "azure_files_authentication", "default_share_level_permission")),
+		"minimumTlsVersion":                          str(after["min_tls_version"]),
+		"isNfsV3Enabled":                             boolStr(after["nfsv3_enabled"]),
+		"allowCrossTenantReplication":                boolStr(after["cross_tenant_replication_enabled"]),
+		"supportsHttpsTrafficOnly":                   boolStr(after["https_traffic_only_enabled"]),
+		"defaultToOAuthAuthentication":               boolStr(after["default_to_oauth_authentication"]),
+		"allowedCopyScope":                           str(after["allowed_copy_scope"]),
+		"encryption.requireInfrastructureEncryption": boolStr(after["infrastructure_encryption_enabled"]),
 	})
+}
+
+// JoinList puts a list setting in one form, whatever order and case Azure or
+// the plan has it in.
+func JoinList(l []string) string {
+	var out []string
+	for _, s := range l {
+		if s = strings.ToLower(strings.Trim(strings.TrimSpace(s), "/")); s != "" {
+			out = append(out, s)
+		}
+	}
+	sort.Strings(out)
+	return strings.Join(slices.Compact(out), ", ")
+}
+
+// strs lists the strings in a planned string or list of strings.
+func strs(v any) []string {
+	switch x := v.(type) {
+	case string:
+		return []string{x}
+	case []any:
+		var out []string
+		for _, e := range x {
+			out = append(out, strs(e)...)
+		}
+		return out
+	}
+	return nil
+}
+
+// accountBlocks adds the settings the account's blocks hold: network rules,
+// the SAS policy and the customer-managed key.
+func (m *mapper) accountBlocks(rc tfplan.ResourceChange, acc *Account) {
+	for _, s := range []struct {
+		setting, block string
+		args           []string // the first one that is set gives the value
+		value          func(any) string
+	}{
+		{"networkAcls.ipRules", "network_rules", []string{"ip_rules"}, nil},
+		{"networkAcls.virtualNetworkRules", "network_rules", []string{"virtual_network_subnet_ids"}, nil},
+		{"networkAcls.resourceAccessRules", "network_rules", []string{"private_link_access"}, func(v any) string {
+			var ids []string
+			l, _ := v.([]any)
+			for _, e := range l {
+				if r, ok := e.(map[string]any); ok {
+					ids = append(ids, str(r["endpoint_resource_id"]))
+				}
+			}
+			return JoinList(ids)
+		}},
+		{"networkAcls.bypass", "network_rules", []string{"bypass"}, func(v any) string { return strings.TrimPrefix(JoinList(strs(v)), "none") }},
+		{"sasPolicy.sasExpirationPeriod", "sas_policy", []string{"expiration_period"}, nil},
+		{"sasPolicy.expirationAction", "sas_policy", []string{"expiration_action"}, nil},
+		{"encryption.key", "customer_managed_key", []string{"key_vault_key_id", "managed_hsm_key_id"}, nil},
+		{"encryption.identity.userAssignedIdentity", "customer_managed_key", []string{"user_assigned_identity_id"}, nil},
+	} {
+		v, state := m.blockArg(rc, s.block, s.args)
+		switch state {
+		case argKnown:
+			if s.value != nil {
+				acc.Settings[s.setting] = s.value(v)
+			} else {
+				acc.Settings[s.setting] = JoinList(strs(v))
+			}
+		case argUnknown:
+			acc.Unknown = append(acc.Unknown, s.setting)
+		}
+	}
+}
+
+type argState int
+
+const (
+	argUnset   argState = iota // left to the provider or Azure
+	argKnown                   // nil if the plan sets nothing
+	argUnknown                 // set, but not known until apply
+)
+
+// blockArg returns the planned value of an argument in a block that can
+// occur once: the first of args that has one.
+func (m *mapper) blockArg(rc tfplan.ResourceChange, block string, args []string) (any, argState) {
+	unknown := rc.Change.AfterUnknown[block]
+	if b, _ := unknown.(bool); b {
+		if configures(m.p, rc, block) {
+			return nil, argUnknown
+		}
+		return nil, argUnset
+	}
+	after, ok := rc.Change.After[block]
+	if !ok || after == nil {
+		return nil, argUnset
+	}
+	l, _ := after.([]any)
+	if len(l) == 0 {
+		return nil, argKnown
+	}
+	vals, _ := l[0].(map[string]any)
+	for _, a := range args {
+		if len(strs(vals[a])) > 0 {
+			if anyUnknown(firstUnknown(unknown, a)) {
+				return nil, argUnknown // part of a list
+			}
+			return vals[a], argKnown
+		}
+	}
+	state := argKnown
+	for _, a := range args {
+		if !anyUnknown(firstUnknown(unknown, a)) {
+			if vals[a] != nil {
+				return vals[a], argKnown
+			}
+			continue
+		}
+		if m.leavesOut(rc, block, a) {
+			if state == argKnown {
+				state = argUnset
+			}
+			continue
+		}
+		state = argUnknown
+	}
+	return nil, state
+}
+
+func firstUnknown(v any, key string) any {
+	l, _ := v.([]any)
+	if len(l) == 0 {
+		return nil
+	}
+	b, _ := l[0].(map[string]any)
+	return b[key]
+}
+
+// leavesOut reports whether the configuration has the block without the
+// argument. A block it can't see (a dynamic one) may have it.
+func (m *mapper) leavesOut(rc tfplan.ResourceChange, block, arg string) bool {
+	raw := configArg(m.p, rc, block)
+	var blocks []map[string]json.RawMessage
+	if raw == nil || json.Unmarshal(raw, &blocks) != nil || len(blocks) == 0 {
+		return false
+	}
+	for _, b := range blocks {
+		if _, ok := b[arg]; ok {
+			return false
+		}
+	}
+	return true
 }
 
 var guidRE = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
@@ -581,6 +742,8 @@ func (m *mapper) storageAccount(rc tfplan.ResourceChange) {
 		}
 		acc.Created = acc.Created || op == tfplan.OpCreate
 		acc.Settings = accountSettings(rc.Change.After)
+		acc.Unknown = nil
+		m.accountBlocks(rc, acc)
 		// The provider reads the keys after every write, but carries on
 		// without them (the key attributes are then empty). Only grant
 		// listKeys when the configuration uses them, and only on an
@@ -665,17 +828,22 @@ func refsAttr(p *tfplan.Plan, rc tfplan.ResourceChange, attrs []string) bool {
 // configures reports whether rc's configuration sets an argument or block.
 // Without the configuration in the plan, it assumes it does.
 func configures(p *tfplan.Plan, rc tfplan.ResourceChange, arg string) bool {
+	return p.Configuration == nil || configArg(p, rc, arg) != nil
+}
+
+// configArg returns an argument or block of rc's configuration, or nil.
+func configArg(p *tfplan.Plan, rc tfplan.ResourceChange, arg string) json.RawMessage {
 	if p.Configuration == nil {
-		return true
+		return nil
 	}
 	want := configKey(rc)
-	found := false
+	var found json.RawMessage
 	var walk func(mod tfplan.Module, prefix string)
 	walk = func(mod tfplan.Module, prefix string) {
 		for _, r := range mod.Resources {
 			if prefix+r.Address == want {
-				if _, ok := r.Expressions[arg]; ok {
-					found = true
+				if e, ok := r.Expressions[arg]; ok {
+					found = e
 				}
 			}
 		}

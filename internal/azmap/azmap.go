@@ -367,7 +367,15 @@ func guarded(action string) bool {
 		strings.HasSuffix(l, "/assign/action")
 }
 
-// Map works out the grants for a plan. Changes to other providers are skipped.
+// isAzapi reports whether a provider is azapi, which writes any Azure
+// resource type directly.
+func isAzapi(providerName string) bool {
+	return strings.HasSuffix(strings.ToLower(providerName), "/azure/azapi")
+}
+
+// Map works out the grants for a plan. azapi changes are refused, since the
+// apply identity would have no permission for them. Changes to other
+// providers are skipped.
 func Map(p *tfplan.Plan, t Target) Result {
 	res := Result{Tiers: map[string]Tier{}}
 	groups := map[string]bool{}
@@ -504,6 +512,10 @@ func Map(p *tfplan.Plan, t Target) Result {
 	}
 
 	for _, rc := range p.ResourceChanges {
+		if rc.IsManaged() && isAzapi(rc.ProviderName) && len(rc.Change.Ops()) > 0 {
+			problem(rc.Address, "%s is from the azapi provider, which asplanned doesn't support yet; use an azurerm resource, or apply it outside asplanned", rc.Type)
+			continue
+		}
 		if !rc.IsManaged() || !IsAzure(rc.ProviderName) {
 			continue
 		}

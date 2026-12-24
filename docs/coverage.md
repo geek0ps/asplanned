@@ -21,7 +21,7 @@ and an OpenTofu lock file holding their checksums.
   (`--no-tag` to test the actions-only tier instead).
 - **Azure:** plain `azurerm` networking (the types asplanned supports today), the Azure Verified
   Modules for network security groups and user-assigned identities (these use the `azapi`
-  provider), and an App Service plan on the free F1 tier with a Log Analytics workspace. All
+  provider, which asplanned refuses, so they are expected to stop), and an App Service plan on the free F1 tier with a Log Analytics workspace. All
   scenarios share one resource group, created first through asplanned on its own (asplanned
   refuses a plan that creates a group and resources in it) and destroyed last.
 

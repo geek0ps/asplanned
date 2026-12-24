@@ -23,9 +23,10 @@ During the run, asplanned:
 1. creates a temporary custom role for each scope and assigns it to the apply identity;
 2. waits until Azure reports the permissions as active, which took between a few seconds and 3 minutes in testing and can take up to 10;
 3. runs Terraform as the apply identity, with the granter's login out of its environment;
-4. deletes the roles and assignments, then compares role assignments and storage settings with the plan.
+4. deletes the roles and assignments, and waits until Azure has reported the permissions as gone four times in a row;
+5. compares role assignments and storage settings with the plan.
 
-If a crash leaves roles behind, they expire, and the next run removes them.
+If some roles or assignments can't be deleted, asplanned lists them and the run fails. They don't expire by themselves in Azure: delete them, or a run after the expiry time in their description (about 12 hours) does it. The same goes for roles left behind by a crash.
 
 ## In CI
 
@@ -33,7 +34,7 @@ Use `--github-oidc` or `--web-identity-token-file` in place of the secret. Give 
 
 ## What it supports
 
-asplanned supports about 670 `azurerm` resource types. Others stop the run with a reason, including Key Vault, role definitions and AKS.
+asplanned supports about 670 `azurerm` resource types. Others stop the run with a reason, including Key Vault, role definitions and AKS. So do resources from the `azapi` provider.
 
 - **Changes and deletes** are limited to the exact resource.
 - **Creates** are limited to the resource type, on the resource group or an existing parent. Create resource groups in an apply of their own first.

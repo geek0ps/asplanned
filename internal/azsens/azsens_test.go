@@ -67,7 +67,7 @@ func ra(op tfplan.Op, roleID, principal string) azmap.RoleAssignment {
 }
 
 func opts() Options {
-	return Options{Subscription: sub, ApplyPrincipal: apply, ApplyClientID: "dddddddd-0000-0000-0000-000000000004"}
+	return Options{Subscription: sub, ApplyPrincipal: apply, ApplyClientID: "dddddddd-0000-0000-0000-000000000004", Directory: &dir{}}
 }
 
 func TestVetRefusesPrivilegedAndSelf(t *testing.T) {

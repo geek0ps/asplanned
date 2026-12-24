@@ -349,7 +349,8 @@ func (s Sandbox) stop() error {
 
 // start runs the command, with output to out and errb if given, else to
 // asplanned's own streams. With a user, the user must have no processes
-// before it starts and has none left when it returns.
+// before it starts and has none left when it returns. Without one, what is
+// left of the command's process group is killed (see runGroup).
 func (s Sandbox) start(args, env []string, out, errb *bytes.Buffer) (err error) {
 	home := ""
 	if s.User != "" {
@@ -373,7 +374,10 @@ func (s Sandbox) start(args, env []string, out, errb *bytes.Buffer) (err error) 
 	} else {
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	}
-	return cmd.Run()
+	if s.User != "" {
+		return cmd.Run() // stop finds everything the user has left
+	}
+	return runGroup(cmd)
 }
 
 // ShowJSON runs `<tf> show -json <planFile>` with no credentials at all.

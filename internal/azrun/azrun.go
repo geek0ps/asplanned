@@ -33,9 +33,13 @@ var Endpoint = "https://management.azure.com"
 
 // Client calls Azure Resource Manager with one identity.
 type Client struct {
-	cred azcore.TokenCredential
-	http *http.Client
+	cred  azcore.TokenCredential
+	http  *http.Client
+	graph bool // calls Microsoft Graph instead (see Graph)
 }
+
+// pause is the unit of every wait between tries. Tests shorten it.
+var pause = time.Second
 
 // New returns a client that authenticates with cred.
 func New(cred azcore.TokenCredential) *Client {
@@ -49,7 +53,7 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) (in
 	var err error
 	for attempt := 0; attempt < 5; attempt++ {
 		if attempt > 0 {
-			if serr := sleep(ctx, time.Duration(attempt*attempt)*2*time.Second); serr != nil {
+			if serr := sleep(ctx, time.Duration(attempt*attempt)*2*pause); serr != nil {
 				return code, serr
 			}
 		}
@@ -62,7 +66,11 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) (in
 }
 
 func (c *Client) once(ctx context.Context, method, path string, body, out any) (int, error) {
-	tok, err := c.cred.GetToken(ctx, policy.TokenRequestOptions{Scopes: []string{"https://management.azure.com/.default"}})
+	scope, base := "https://management.azure.com/.default", Endpoint
+	if c.graph {
+		scope, base = "https://graph.microsoft.com/.default", GraphEndpoint
+	}
+	tok, err := c.cred.GetToken(ctx, policy.TokenRequestOptions{Scopes: []string{scope}})
 	if err != nil {
 		return 0, err
 	}
@@ -74,8 +82,8 @@ func (c *Client) once(ctx context.Context, method, path string, body, out any) (
 		}
 		r = bytes.NewReader(b)
 	}
-	u := Endpoint + path
-	if !strings.Contains(path, "api-version=") {
+	u := base + path
+	if !c.graph && !strings.Contains(path, "api-version=") {
 		sep := "?"
 		if strings.Contains(path, "?") {
 			sep = "&"
@@ -323,19 +331,60 @@ func sleep(ctx context.Context, d time.Duration) error {
 	}
 }
 
-// Revoke deletes the run's role assignments, then its roles. Resources
-// deleted during the run take their assignments with them, so not found is
-// fine.
+// LeftoverError lists what Revoke couldn't delete.
+type LeftoverError struct {
+	Assignments, Roles []string // IDs
+	Err                error
+}
+
+func (e *LeftoverError) Error() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "couldn't remove %d role assignments and %d roles:", len(e.Assignments), len(e.Roles))
+	for _, id := range append(append([]string{}, e.Assignments...), e.Roles...) {
+		b.WriteString("\n    " + id)
+	}
+	b.WriteString("\n  last error: " + e.Err.Error())
+	return b.String()
+}
+
+func (e *LeftoverError) Unwrap() error { return e.Err }
+
+// Revoke deletes the run's role assignments, then its roles. What fails gets
+// a second round (each request is also retried, see do); what is still left
+// is returned as a *LeftoverError. Resources deleted during the run take
+// their assignments with them, so not found is fine.
 func (c *Client) Revoke(ctx context.Context, g *Grants) error {
-	var errs []error
-	for _, id := range g.Assignments {
-		if _, err := c.do(ctx, http.MethodDelete, id, nil, nil); err != nil {
-			errs = append(errs, err)
+	left := &LeftoverError{Assignments: g.Assignments, Roles: g.Roles}
+	for round := 0; round < 2; round++ {
+		if round > 0 {
+			if err := sleep(ctx, 5*pause); err != nil {
+				break
+			}
+		}
+		left.Assignments, left.Roles, left.Err = c.revokeOnce(ctx, left.Assignments, left.Roles)
+		if left.Err == nil {
+			return nil
 		}
 	}
-	for _, id := range g.Roles {
-		// A role can't be deleted until its assignments are gone everywhere.
-		deadline := time.Now().Add(2 * time.Minute)
+	return left
+}
+
+// revokeOnce returns the IDs it couldn't delete.
+func (c *Client) revokeOnce(ctx context.Context, assignments, roles []string) (as, rs []string, err error) {
+	var errs []error
+	for _, id := range assignments {
+		if _, err := c.do(ctx, http.MethodDelete, id, nil, nil); err != nil {
+			errs = append(errs, err)
+			as = append(as, id)
+		}
+	}
+	for _, id := range roles {
+		// A role can't be deleted until its assignments are gone
+		// everywhere. If one couldn't be deleted, don't wait for it.
+		deadline := time.Now().Add(120 * pause)
+		if len(as) > 0 {
+			deadline = time.Now()
+		}
 		for {
 			_, err := c.do(ctx, http.MethodDelete, id, nil, nil)
 			if err == nil {
@@ -343,15 +392,17 @@ func (c *Client) Revoke(ctx context.Context, g *Grants) error {
 			}
 			if !strings.Contains(err.Error(), "RoleDefinitionHasAssignments") || time.Now().After(deadline) {
 				errs = append(errs, err)
+				rs = append(rs, id)
 				break
 			}
-			if err := sleep(ctx, 5*time.Second); err != nil {
+			if err := sleep(ctx, 5*pause); err != nil {
 				errs = append(errs, err)
+				rs = append(rs, id)
 				break
 			}
 		}
 	}
-	return errors.Join(errs...)
+	return as, rs, errors.Join(errs...)
 }
 
 // WaitEffective waits until the apply identity (apply) has every granted
@@ -489,13 +540,13 @@ func (c *Client) CleanExpired(ctx context.Context, subscription string, now time
 		if !ok || err != nil || now.Before(t) {
 			continue
 		}
-		var as struct {
-			Value []roleAssignment `json:"value"`
-		}
 		for _, scope := range d.Properties.AssignableScopes {
+			var as struct {
+				Value []roleAssignment `json:"value"`
+			}
 			q := fmt.Sprintf("%s/providers/Microsoft.Authorization/roleAssignments?$filter=atScope()", scope)
 			if _, err := c.do(ctx, http.MethodGet, q, nil, &as); err != nil {
-				continue
+				return n, err
 			}
 			var mine []string
 			for _, a := range as.Value {
@@ -633,24 +684,35 @@ func (c *Client) list(ctx context.Context, path string) ([]string, error) {
 	return ids, nil
 }
 
+// goneReadings is how many readings in a row must say the permissions are
+// gone. Azure answers from several servers, which don't all learn of a
+// removed role assignment at once.
+const goneReadings = 4
+
 // WaitGone waits until the apply identity (apply) has none of the actions
-// at any of the scopes, as Azure reports it: after Revoke, role
-// assignments can take minutes to stop working. No access at all to a
-// scope (403) counts as gone.
+// at any of the scopes, as Azure reports it goneReadings times in a row:
+// after Revoke, role assignments can take minutes to stop working. No access
+// at all to a scope (403) counts as gone.
 func WaitGone(ctx context.Context, apply *Client, scopes map[string][]string, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
+	gone := 0
 	for {
 		left, err := apply.still(ctx, scopes)
 		if err == nil && len(left) == 0 {
-			return nil
+			if gone++; gone == goneReadings {
+				return nil
+			}
+		} else {
+			gone = 0
 		}
-		if time.Now().After(deadline) {
+		// Readings that agree so far may finish after the deadline.
+		if gone == 0 && time.Now().After(deadline) {
 			if err != nil {
 				return err
 			}
 			return fmt.Errorf("still in effect after %s: %s", timeout, strings.Join(left, ", "))
 		}
-		if err := sleep(ctx, 5*time.Second); err != nil {
+		if err := sleep(ctx, 5*pause); err != nil {
 			return err
 		}
 	}
