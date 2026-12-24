@@ -344,3 +344,78 @@ func TestIdentityUseOnCodeRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestAzapiIsRefused(t *testing.T) {
+	c := rc("azapi_resource", "module.nsg.azapi_resource.nsg", []string{"create"}, nil, map[string]any{"name": "n"})
+	p := plan(t, c)
+	p.ResourceChanges[0].ProviderName = "registry.opentofu.org/azure/azapi"
+	r := Map(p, Target{sub})
+	if len(r.Problems) != 1 || !strings.Contains(r.Problems[0].String(), "azapi provider") {
+		t.Errorf("got %v", r.Problems)
+	}
+	p.ResourceChanges[0].Change.Actions = []string{"no-op"}
+	if r := Map(p, Target{sub}); len(r.Problems) != 0 {
+		t.Errorf("no change: got %v", r.Problems)
+	}
+	p.ResourceChanges[0].ProviderName = "registry.terraform.io/hashicorp/random"
+	p.ResourceChanges[0].Change.Actions = []string{"create"}
+	if r := Map(p, Target{sub}); len(r.Problems) != 0 {
+		t.Errorf("another provider: got %v", r.Problems)
+	}
+}
+
+// The planned network rules, SAS policy and encryption key, told apart from
+// ones the plan leaves out or doesn't know yet.
+func TestStorageAccountBlocks(t *testing.T) {
+	acct := func(after, unknown map[string]any, config string) Account {
+		t.Helper()
+		after["name"], after["resource_group_name"] = "s", "app"
+		c := rc("azurerm_storage_account", "azurerm_storage_account.s", []string{"create"}, nil, after)
+		c.Change.AfterUnknown = unknown
+		p := features(plan(t, c), noDataPlane)
+		expr := map[string]json.RawMessage{}
+		if config != "" {
+			expr["network_rules"] = json.RawMessage(config)
+		}
+		p.Configuration.RootModule.Resources = []tfplan.ConfigResource{{Address: "azurerm_storage_account.s", Expressions: expr}}
+		r := Map(p, Target{sub})
+		if len(r.Problems) > 0 || len(r.Accounts) != 1 {
+			t.Fatalf("%v %v", r.Problems, r.Accounts)
+		}
+		return r.Accounts[0]
+	}
+	const ips, nets = "networkAcls.ipRules", "networkAcls.virtualNetworkRules"
+	a := acct(map[string]any{
+		"network_rules": []any{map[string]any{"default_action": "Deny", "ip_rules": []any{"192.0.2.2", "192.0.2.1"}, "bypass": []any{"None"}, "virtual_network_subnet_ids": []any{},
+			"private_link_access": []any{map[string]any{"endpoint_resource_id": "/subscriptions/S/x"}}}},
+		"sas_policy":           []any{},
+		"customer_managed_key": []any{map[string]any{"key_vault_key_id": "https://v.vault.azure.net/keys/k/", "user_assigned_identity_id": "/subscriptions/S/id"}},
+	}, map[string]any{"customer_managed_key": []any{map[string]any{"managed_hsm_key_id": true}}}, `[{"default_action":{},"ip_rules":{}}]`)
+	for k, want := range map[string]string{ips: "192.0.2.1, 192.0.2.2", nets: "", "networkAcls.bypass": "", "networkAcls.resourceAccessRules": "subscriptions/s/x",
+		"sasPolicy.sasExpirationPeriod": "", "encryption.key": "https://v.vault.azure.net/keys/k", "encryption.identity.userAssignedIdentity": "subscriptions/s/id"} {
+		if got, ok := a.Settings[k]; !ok || got != want {
+			t.Errorf("%s: %q, %v; want %q", k, got, ok, want)
+		}
+	}
+	if len(a.Unknown) != 0 {
+		t.Errorf("unknown %v", a.Unknown)
+	}
+
+	// Computed because the configuration leaves it out: not planned, and not
+	// something the user has to be told about.
+	a = acct(map[string]any{}, map[string]any{"network_rules": true}, "")
+	if _, ok := a.Settings[ips]; ok || len(a.Unknown) != 0 {
+		t.Errorf("no block: %+v", a)
+	}
+	block := map[string]any{"network_rules": []any{map[string]any{"default_action": "Deny"}}}
+	unknown := map[string]any{"network_rules": []any{map[string]any{"ip_rules": true, "virtual_network_subnet_ids": []any{true}}}}
+	a = acct(block, unknown, `[{"default_action":{},"virtual_network_subnet_ids":{"references":["azurerm_subnet.s.id"]}}]`)
+	if _, ok := a.Settings[ips]; ok || strings.Join(a.Unknown, ",") != nets {
+		t.Errorf("subnet from this plan: %+v", a)
+	}
+	// A dynamic block doesn't show what it sets.
+	a = acct(block, unknown, "")
+	if strings.Join(a.Unknown, ",") != ips+","+nets {
+		t.Errorf("dynamic block: %+v", a)
+	}
+}

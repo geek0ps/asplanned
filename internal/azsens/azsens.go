@@ -8,6 +8,7 @@ package azsens
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -25,6 +26,13 @@ type API interface {
 	Assignments(ctx context.Context, scope string) ([]azrun.Assignment, error)
 }
 
+// Directory is what azsens needs from Microsoft Entra, as the granter.
+type Directory interface {
+	MemberOf(ctx context.Context, sp string, groups []string) ([]string, error)
+	Owned(ctx context.Context, sp string) ([]string, error)
+	AppID(ctx context.Context, sp string) (string, error)
+}
+
 // Options says who is applying.
 type Options struct {
 	Subscription string
@@ -34,6 +42,9 @@ type Options struct {
 	// AllowPrivileged lets the plan assign roles that can change access
 	// control (--allow-privileged-role-assignments).
 	AllowPrivileged bool
+	// Directory finds out whether a planned principal is a group the apply
+	// identity is in, or something it owns.
+	Directory Directory
 }
 
 // Checked is a plan that passed Vet: its role assignments with their role
@@ -46,6 +57,8 @@ type Checked struct {
 	// ARM type), those groups. After the run, every resource of the type
 	// there must be one the plan contains.
 	Groups map[string][]string
+	// Warnings are checks that couldn't be made, for the user.
+	Warnings []string
 }
 
 // Built-in roles that manage access or can take it over. Refused without
@@ -265,11 +278,82 @@ func Vet(ctx context.Context, api API, res azmap.Result, o Options) (*Checked, [
 		chk.RoleAssignments = append(chk.RoleAssignments, ra)
 	}
 
+	if len(problems) == 0 {
+		indirect, err := indirectSelfGrants(ctx, chk.RoleAssignments, o)
+		if errors.Is(err, azrun.ErrNoDirectoryAccess) {
+			chk.Warnings = append(chk.Warnings, "couldn't check whether the apply identity is in, or owns, a principal the plan assigns a role to: "+err.Error()+". Let the granter read the directory (Microsoft Graph Application.Read.All and GroupMember.Read.All), or check it yourself")
+		} else if err != nil {
+			return nil, nil, fmt.Errorf("checking the plan's principals in Microsoft Entra: %w", err)
+		}
+		problems = indirect
+	}
 	if len(problems) > 0 {
 		return nil, problems, nil
 	}
 	chk.Conditionals = Conditionals(chk.RoleAssignments)
 	return chk, nil, nil
+}
+
+// indirectSelfGrants finds planned role assignments that would give the apply
+// identity access through someone else: a group it is in (directly or
+// through other groups), a group it owns and could join, or a service
+// principal it owns, or whose application it owns, and could sign in as.
+func indirectSelfGrants(ctx context.Context, ras []azmap.RoleAssignment, o Options) ([]string, error) {
+	var creates []azmap.RoleAssignment
+	var groups []string
+	for _, ra := range ras {
+		if ra.Op != tfplan.OpCreate || strings.EqualFold(ra.PrincipalType, "user") {
+			continue
+		}
+		creates = append(creates, ra)
+		if strings.EqualFold(ra.PrincipalType, "group") {
+			groups = append(groups, ra.Principal)
+		}
+	}
+	if len(creates) == 0 {
+		return nil, nil
+	}
+	if o.Directory == nil {
+		return nil, errors.New("no directory to check them in")
+	}
+	set := func(ids []string) map[string]bool {
+		m := map[string]bool{}
+		for _, id := range ids {
+			m[strings.ToLower(id)] = true
+		}
+		return m
+	}
+	in, err := o.Directory.MemberOf(ctx, o.ApplyPrincipal, groups)
+	if err != nil {
+		return nil, err
+	}
+	own, err := o.Directory.Owned(ctx, o.ApplyPrincipal)
+	if err != nil {
+		return nil, err
+	}
+	member, owned := set(in), set(own)
+	var out []string
+	for _, ra := range creates {
+		p := strings.ToLower(ra.Principal)
+		isGroup := strings.EqualFold(ra.PrincipalType, "group")
+		owns := owned[p]
+		if !owns && !isGroup && len(owned) > 0 {
+			app, err := o.Directory.AppID(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			owns = app != "" && owned[strings.ToLower(app)]
+		}
+		switch {
+		case member[p]:
+			out = append(out, ra.Address+": assigns a role to group "+ra.Principal+", which the apply identity is in; asplanned never lets the apply identity grant itself access")
+		case owns && isGroup:
+			out = append(out, ra.Address+": assigns a role to group "+ra.Principal+", which the apply identity owns and could join; asplanned never lets the apply identity grant itself access")
+		case owns:
+			out = append(out, ra.Address+": assigns a role to service principal "+ra.Principal+", which the apply identity owns and could sign in as; asplanned never lets the apply identity grant itself access")
+		}
+	}
+	return out, nil
 }
 
 type pair struct{ role, principal string }

@@ -162,13 +162,21 @@ func cmdExecAzure(args []string) error {
 	if err := granter.Check(ctx, res.Checks); err != nil {
 		return fmt.Errorf("refusing to grant:\n%w", err)
 	}
-	opts := azsens.Options{Subscription: *sub, ApplyPrincipal: principal, ApplyClientID: *clientID, AllowPrivileged: *allowPrivileged}
+	opts := azsens.Options{Subscription: *sub, ApplyPrincipal: principal, ApplyClientID: *clientID, AllowPrivileged: *allowPrivileged, Directory: azrun.NewGraph(granterCred)}
 	chk, problems, err := azsens.Vet(ctx, granter, res, opts)
 	if err != nil {
 		return err
 	}
 	if len(problems) > 0 {
 		return errors.New("can't apply this plan:\n  - " + strings.Join(problems, "\n  - "))
+	}
+	for _, w := range chk.Warnings {
+		fmt.Fprintln(os.Stderr, "asplanned: warning: "+w)
+	}
+	for _, a := range chk.Accounts {
+		if len(a.Unknown) > 0 {
+			fmt.Fprintf(os.Stderr, "asplanned: warning: %s: the plan doesn't have these settings until the apply, so asplanned won't check them after it: %s\n", a.ID, strings.Join(a.Unknown, ", "))
+		}
 	}
 	waitFor := map[string][]string{}
 	for k, v := range scopes {
@@ -191,22 +199,22 @@ func cmdExecAzure(args []string) error {
 
 	runID := newRunID(fmt.Sprint(scopes, chk.Conditionals))
 	fmt.Fprintf(os.Stderr, "asplanned: granting %d scopes to the apply identity\n", len(waitFor))
-	grants, err := granter.Grant(ctx, runID, principal, scopes, chk.Conditionals, time.Now().Add(*wait+12*time.Hour))
+	expires := time.Now().Add(*wait + 12*time.Hour)
+	grants, err := granter.Grant(ctx, runID, principal, scopes, chk.Conditionals, expires)
 	// On Ctrl-C or SIGTERM the grants are taken away after signalGrace,
 	// whether or not Terraform has exited (at once on a second signal), as
 	// for AWS. Fresh context: clean up even after Ctrl-C.
 	rv, stopWatch := revokeOnSignals(func(context.Context) error {
 		rerr := granter.Revoke(context.Background(), grants)
 		if rerr != nil {
-			fmt.Fprintf(os.Stderr, "asplanned: removing role assignments: %v\n", rerr)
+			fmt.Fprintf(os.Stderr, "asplanned: %v\n  delete these yourself, or the next run removes them after %s\n", rerr, expires.UTC().Format(time.RFC3339))
 		} else {
 			fmt.Fprintf(os.Stderr, "asplanned: removed %d role assignments and %d roles\n", len(grants.Assignments), len(grants.Roles))
 		}
 		return rerr
 	})
 	defer stopWatch()
-	revoke := func() { _ = rv.Revoke() }
-	defer revoke()
+	defer func() { _ = rv.Revoke() }()
 	if err != nil {
 		return err
 	}
@@ -230,7 +238,10 @@ func cmdExecAzure(args []string) error {
 	// can change anything after the check. Fresh context: check even
 	// after Ctrl-C.
 	var findings []string
-	revoke()
+	if err := rv.Revoke(); err != nil {
+		// Already printed in full. Leftovers fail the run.
+		runErr = errors.Join(runErr, errors.New("asplanned's temporary roles weren't all removed"))
+	}
 	if err := azrun.WaitGone(context.Background(), azrun.New(applyCred), waitFor, *wait); err != nil {
 		findings = append(findings, "the apply identity may still hold the run's permissions: "+err.Error())
 	}
@@ -239,7 +250,7 @@ func cmdExecAzure(args []string) error {
 		if err != nil {
 			findings = append(findings, "couldn't read access after the apply: "+err.Error())
 		} else {
-			findings = azsens.Verify(before, after, chk, grants.Assignments, opts)
+			findings = append(findings, azsens.Verify(before, after, chk, grants.Assignments, opts)...)
 		}
 	}
 	if now, err := granter.Standing(context.Background(), *sub, principal); err != nil {

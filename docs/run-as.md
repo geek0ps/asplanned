@@ -58,3 +58,5 @@ Two runs can't share the user at the same time; the second one is refused, whoev
 `--allow-same-user` accepts the risk. A provider can then read asplanned's environment and your credential files. It can also stop asplanned before the credentials are revoked, in which case they last until `--duration` ends. That's reasonable for a trial on your own machine, but not for CI.
 
 On macOS and Windows, `exec` runs without `--run-as`, and Terraform runs as your own user.
+
+Without `--run-as`, asplanned runs Terraform in a process group of its own and kills what is left of the group when Terraform exits. A process can leave the group, so this isn't a guarantee: revoking the credentials is. It isn't done when Terraform's input is a terminal, or on Windows.
