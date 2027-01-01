@@ -55,6 +55,7 @@ runs:
       env:
         VERSION: ${{ inputs.version }}
         ACTION_REF: ${{ github.action_ref }}
+        GITHUB_TOKEN: ${{ github.token }} # to look up the latest release
       run: |
         "$GITHUB_ACTION_PATH/../scripts/action-apply.sh" install
     - name: Create the user Terraform runs as

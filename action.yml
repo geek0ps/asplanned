@@ -20,6 +20,8 @@ runs:
   steps:
     - name: Install asplanned
       shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }} # to look up the latest release
       run: |
         "$GITHUB_ACTION_PATH/scripts/install.sh" "${{ inputs.version }}" "$RUNNER_TEMP/asplanned-bin"
         echo "$RUNNER_TEMP/asplanned-bin" >> "$GITHUB_PATH"
