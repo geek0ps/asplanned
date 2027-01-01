@@ -12,7 +12,11 @@ REPO=geek0ps/asplanned
 SIGNING_KEY='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGePVZdKLlgd5j9uCw6uK10t1mHYy8L9OHzvNjKpeD/T'
 
 if [ "$VERSION" = latest ]; then
-  VERSION=$(curl -fsSL "https://api.github.com/repos/$REPO/releases?per_page=1" | grep -m1 '"tag_name"' | cut -d'"' -f4)
+  # Read the whole reply before searching it: a search that stops early
+  # closes the pipe on curl, and pipefail then ends the script.
+  releases=$(curl -fsSL --retry 3 "https://api.github.com/repos/$REPO/releases?per_page=1")
+  VERSION=$(sed -n 's/^ *"tag_name": *"\([^"]*\)".*/\1/p' <<< "$releases")
+  if [ -z "$VERSION" ]; then echo "asplanned: GitHub returned no release; pass a version such as v0.1.0-beta.2" >&2; exit 1; fi
 fi
 case "$(uname -s)" in
   Linux) os=linux ;;

@@ -50,3 +50,5 @@ jobs:
           if compgen -G '/tmp/asplanned-work.*' || compgen -G '/tmp/asplanned-home.*'; then exit 1; fi
           if pgrep -u tfrun; then exit 1; fi
       - run: tests/action/check.sh
+      - name: Install the latest release
+        run: for i in 1 2 3; do scripts/install.sh latest "$RUNNER_TEMP/latest"; done
