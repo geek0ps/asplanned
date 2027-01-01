@@ -50,5 +50,7 @@ jobs:
           if compgen -G '/tmp/asplanned-work.*' || compgen -G '/tmp/asplanned-home.*'; then exit 1; fi
           if pgrep -u tfrun; then exit 1; fi
       - run: tests/action/check.sh
+      - name: The metadata service is blocked for tfrun only
+        run: ASPLANNED_TEST_RUN_AS=tfrun go test -count=1 -v -run TestMetadataLive ./internal/runner
       - name: Install the latest release
         run: for _ in 1 2 3; do scripts/install.sh latest "$RUNNER_TEMP/latest"; done

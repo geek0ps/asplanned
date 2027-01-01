@@ -527,7 +527,7 @@ func runExec(o execOpts) error {
 		return nil
 	}
 	b, _ := json.Marshal(doc)
-	if runner.MetadataReachable() {
+	if sb.MetadataReachable() {
 		fmt.Fprintln(os.Stderr, "asplanned: warning: the EC2 instance metadata service is reachable. A malicious provider could use it to get the instance role's credentials. Block it for this job.")
 	}
 	runID := newRunID(string(b))
