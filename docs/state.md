@@ -19,6 +19,8 @@ If you forget, asplanned stops before the apply and prints the lines to add.
 | `state-lock-table` | The backend sets `dynamodb_table`. |
 | `state-kms-key` | The state is encrypted with your own KMS key. Use the key's full ARN. |
 
+Tested on AWS with a lock file and a lock table together. `state-kms-key` has unit tests only so far.
+
 ## What it allows
 
 - `s3:ListBucket` on the bucket;

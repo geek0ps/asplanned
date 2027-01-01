@@ -300,7 +300,7 @@ func addExecFlags(fs *flag.FlagSet, o *execOpts) {
 	fs.BoolVar(&allowUnchecked, "allow-unchecked", false, "after the apply, only warn about IAM documents and audit settings that weren't known at plan time, instead of failing")
 	addRunAsFlags(fs, &o.runAs)
 	fs.BoolVar(&o.verifyEvents, "verify-events", false, "after the run, wait up to 15 minutes for the session's CloudTrail events and fail on writes outside the plan's session policy (needs cloudtrail:LookupEvents)")
-	fs.StringVar(&o.tool, "tool", "", "for apply: terraform or tofu, when both are installed: the one that made the plan")
+	fs.StringVar(&o.tool, "tool", "", "terraform or tofu: the one that made the plan, if the command doesn't say (default: for apply, the one installed; for exec, terraform)")
 	o.state = addStateFlags(fs)
 }
 
@@ -493,7 +493,10 @@ func runExec(o execOpts) error {
 	}
 	defer unlock()
 
-	tf := tfBinary(cmdArgs)
+	tf, err := tfBinary(cmdArgs, o.tool)
+	if err != nil {
+		return err
+	}
 	js, err := sb.ShowJSON(tf, o.planFile, o.region)
 	if err != nil {
 		return err
@@ -708,14 +711,17 @@ func parseTag(s string) (awsmap.Tag, error) {
 
 // tfBinary is the Terraform or OpenTofu binary the command runs, used to read
 // the plan too. It also recognises versioned names, such as terraform1.9.0 in
-// Atlantis.
-func tfBinary(cmdArgs []string) string {
+// Atlantis. For any other command, such as a wrapper script, it is tool.
+func tfBinary(cmdArgs []string, tool string) (string, error) {
 	if len(cmdArgs) > 0 {
 		if b := strings.TrimSuffix(filepath.Base(cmdArgs[0]), ".exe"); strings.HasPrefix(b, "terraform") || strings.HasPrefix(b, "tofu") {
-			return cmdArgs[0]
+			return cmdArgs[0], nil
 		}
 	}
-	return "terraform"
+	if tool == "" {
+		return "terraform", nil
+	}
+	return toolBinary(tool)
 }
 
 // newRunID names one run's temporary policies or roles.

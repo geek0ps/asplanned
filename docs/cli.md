@@ -64,7 +64,7 @@ Runs the command after `--` with credentials limited to the plan, and revokes th
 | `--state-region` | Region of the state bucket, if it isn't `--region`. |
 | `--state-lock-table` | DynamoDB table that locks the state, if the backend uses one. |
 | `--state-kms-key` | ARN of the KMS key that encrypts the state, if it has its own. |
-| `--tool` | For `apply`: `terraform` or `tofu`, when both are installed. |
+| `--tool` | `terraform` or `tofu`: the one that made the plan. `apply` needs it when both are installed. `exec` needs it when the command after `--` is something else, such as a script that runs `tofu`. |
 | `--region` | AWS region. Default: `$AWS_REGION`. |
 | `--tag KEY=VALUE` | [Limit by tag](tags.md). |
 | `--boundary ARN` | [Permissions boundary](iam.md#permissions-boundary) every role in the plan must have. |

@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -82,5 +83,24 @@ func TestParseAnywhere(t *testing.T) {
 		if err != nil || strings.Join(pos, " ") != c.pos || *a != c.a {
 			t.Errorf("%q: %q a=%v %v", c.in, pos, *a, err)
 		}
+	}
+}
+
+func TestTFBinary(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "tofu"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	for _, c := range []struct{ cmd, tool, want string }{
+		{"terraform", "tofu", "terraform"}, {"/opt/terraform1.9.0", "", "/opt/terraform1.9.0"},
+		{"./deploy.sh", "", "terraform"}, {"./deploy.sh", "tofu", "tofu"},
+	} {
+		if got, err := tfBinary([]string{c.cmd}, c.tool); err != nil || got != c.want {
+			t.Errorf("%+v: %q, %v", c, got, err)
+		}
+	}
+	if got, err := tfBinary([]string{"./deploy.sh"}, "/tmp/evil"); err == nil {
+		t.Errorf("accepted a path as the tool: %q", got)
 	}
 }
