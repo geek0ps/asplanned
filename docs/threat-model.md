@@ -20,7 +20,7 @@ This isn't theoretical. In September 2026, malicious look-alike providers were p
 
 **Terraform running as your own user on Linux.** With `--allow-same-user`, a provider can read asplanned's environment and stop asplanned before it revokes the credentials. [Use `--run-as`](run-as.md).
 
-**The instance metadata service.** On an EC2 runner, a provider could ask it for the instance's credentials. Block it for the job. asplanned warns when it's reachable.
+**The instance metadata service.** On an EC2 runner, a provider could ask it for the instance's credentials. [`run-as-setup.sh`](run-as.md) and the GitHub Action block it for the user Terraform runs as. Otherwise, block it for the job. asplanned warns when Terraform could reach it.
 
 ## When it can't be sure
 

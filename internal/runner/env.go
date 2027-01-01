@@ -3,8 +3,10 @@
 package runner
 
 import (
+	"errors"
 	"net/http"
 	"os"
+	"os/exec"
 	"strings"
 	"time"
 )
@@ -73,6 +75,39 @@ func CleanEnv(base []string, region string, c *Creds) []string {
 		)
 	}
 	return out
+}
+
+// MetadataReachable reports whether Terraform could reach the EC2 instance
+// metadata service. With a user, it can be blocked for that user only, as
+// scripts/run-as-setup.sh does, so asplanned's own view isn't enough.
+func (s Sandbox) MetadataReachable() bool {
+	return MetadataReachable() && (s.User == "" || !metadataBlocked(s.connect))
+}
+
+// metadataBlocked reports whether neither metadata address can be connected
+// to. Any doubt counts as not blocked.
+func metadataBlocked(connect func(url string) error) bool {
+	for _, url := range []string{metadataBase + "/", "http://[fd00:ec2::254]/"} {
+		var ee *exec.ExitError
+		if !errors.As(connect(url), &ee) {
+			return false // it answered, or curl or sudo isn't there
+		}
+		// curl: 7 couldn't connect, 28 timed out.
+		if c := ee.ExitCode(); c != 7 && c != 28 {
+			return false
+		}
+	}
+	return true
+}
+
+// connect asks for the URL as the user. Any answer, even an HTTP error, is
+// a success. -q ignores a .curlrc that the user may have been given.
+func (s Sandbox) connect(url string) error {
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		return err
+	}
+	return exec.Command("sudo", "-n", "-u", s.User, "--", curl, "-q", "-s", "-g", "-o", "/dev/null", "--noproxy", "*", "--max-time", "2", url).Run()
 }
 
 // MetadataReachable reports whether the EC2 instance metadata service answers.
