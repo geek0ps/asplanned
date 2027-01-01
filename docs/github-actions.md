@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v4   # or opentofu/setup-opentofu
-      - uses: geek0ps/asplanned/apply@v0.1.0-beta.1
+      - uses: geek0ps/asplanned/apply@v0.1.0-beta.2
         with:
           directory: infra
           plan-role: arn:aws:iam::111122223333:role/asplanned-plan
@@ -47,7 +47,7 @@ The job plans and applies in one go, so the plan that is applied is the one made
 With `apply: "false"`, the action plans, shows the permissions an apply would get, and stops:
 
 ```yaml
-      - uses: geek0ps/asplanned/apply@v0.1.0-beta.1
+      - uses: geek0ps/asplanned/apply@v0.1.0-beta.2
         with:
           directory: infra
           plan-role: arn:aws:iam::111122223333:role/asplanned-plan
@@ -118,7 +118,7 @@ If the action doesn't fit your workflow, `geek0ps/asplanned` only installs aspla
     with:
       role-to-assume: arn:aws:iam::111122223333:role/plan-readonly
       aws-region: eu-west-1
-  - uses: geek0ps/asplanned@v0.1.0-beta.1
+  - uses: geek0ps/asplanned@v0.1.0-beta.2
 
   - run: |
       work=$(mktemp -d /tmp/tf.XXXXXX) && cp -R infra/. "$work"
@@ -140,7 +140,7 @@ If the action doesn't fit your workflow, `geek0ps/asplanned` only installs aspla
 
 | Input | Default | What it does |
 |---|---|---|
-| `version` | `latest` | Release to install, such as `v0.1.0-beta.1`. |
+| `version` | `latest` | Release to install, such as `v0.1.0-beta.2`. |
 | `run-as` | `tfrun` | Linux only. The OS user Terraform runs as, created if needed. The action refuses an existing user it didn't create, and closes the runner's home directory to it. Set it to `""` to turn this off; `exec` then refuses to run without `--allow-same-user`. |
 
 ## Cancelled jobs
