@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -92,5 +93,31 @@ func TestSetupState(t *testing.T) {
 	toml, _, _ = strings.Cut(toml, "  EOT")
 	if _, err := parseConfig("x", strings.ReplaceAll(toml, "${aws_iam_role.apply.arn}", "arn")); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestGithubPrefix(t *testing.T) {
+	for _, c := range []struct {
+		name, reply string
+		err         error
+		want        string // empty: refused
+	}{
+		{"IDs", `{"use_default":true,"sub_claim_prefix":"repo:O@12/r@34"}`, nil, "O@12/r@34"},
+		{"names", `{"use_default":true,"sub_claim_prefix":"repo:o/r"}`, nil, "o/r"},
+		{"older reply", `{"use_default":true}`, nil, "o/r"},
+		{"no gh", "", errors.New("not found"), "o/r"},
+		{"custom", `{"use_default":false,"include_claim_keys":["job_workflow_ref"]}`, nil, ""},
+		{"renamed", `{"use_default":true,"sub_claim_prefix":"repo:o@1/other@2"}`, nil, ""},
+		{"wildcard", `{"use_default":true,"sub_claim_prefix":"repo:o/*"}`, nil, ""},
+		{"not JSON", `<html>`, nil, ""},
+	} {
+		got, err := githubPrefix("o/r", func(string) ([]byte, error) { return []byte(c.reply), c.err })
+		if got != c.want || (err != nil) != (c.want == "") {
+			t.Errorf("%s: %q, %v", c.name, got, err)
+		}
+	}
+	out := setup(t, setupOpts{github: "o@12/r@34", planOnPR: true})
+	if !strings.Contains(out, `["repo:o@12/r@34:ref:refs/heads/main", "repo:o@12/r@34:pull_request"]`) {
+		t.Error("the trust policies don't use the IDs")
 	}
 }

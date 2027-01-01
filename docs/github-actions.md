@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v4   # or opentofu/setup-opentofu
-      - uses: geek0ps/asplanned/apply@v0.1.0-alpha.10
+      - uses: geek0ps/asplanned/apply@v0.1.0-beta.1
         with:
           directory: infra
           plan-role: arn:aws:iam::111122223333:role/asplanned-plan
@@ -47,7 +47,7 @@ The job plans and applies in one go, so the plan that is applied is the one made
 With `apply: "false"`, the action plans, shows the permissions an apply would get, and stops:
 
 ```yaml
-      - uses: geek0ps/asplanned/apply@v0.1.0-alpha.10
+      - uses: geek0ps/asplanned/apply@v0.1.0-beta.1
         with:
           directory: infra
           plan-role: arn:aws:iam::111122223333:role/asplanned-plan
@@ -102,7 +102,7 @@ The role also needs [a few permissions for asplanned itself](permissions.md). as
 The OIDC request variables (`ACTIONS_ID_TOKEN_REQUEST_*`) and all `AWS_*` variables are removed before Terraform starts, so a provider can't get a token of its own.
 
 !!! note "Newer subject format"
-    Some repositories send a subject with numeric IDs, such as `repo:OWNER@ID/REPO@ID:ref:refs/heads/main`. To see your prefix, run `gh api repos/OWNER/REPO/actions/oidc/customization/sub`. If AWS still refuses the token, CloudTrail's failed `AssumeRoleWithWebIdentity` event shows the exact subject GitHub sent.
+    Newer repositories send a subject with numeric IDs, such as `repo:OWNER@ID/REPO@ID:ref:refs/heads/main`. `asplanned setup --github` looks this up with [`gh`](https://cli.github.com), which has to be installed and signed in. To see your prefix, run `gh api repos/OWNER/REPO/actions/oidc/customization/sub`. If AWS still refuses the token, CloudTrail's failed `AssumeRoleWithWebIdentity` event shows the exact subject GitHub sent.
 
 ## Starting from another role
 
@@ -118,7 +118,7 @@ If the action doesn't fit your workflow, `geek0ps/asplanned` only installs aspla
     with:
       role-to-assume: arn:aws:iam::111122223333:role/plan-readonly
       aws-region: eu-west-1
-  - uses: geek0ps/asplanned@v0.1.0-alpha.10
+  - uses: geek0ps/asplanned@v0.1.0-beta.1
 
   - run: |
       work=$(mktemp -d /tmp/tf.XXXXXX) && cp -R infra/. "$work"
@@ -140,7 +140,7 @@ If the action doesn't fit your workflow, `geek0ps/asplanned` only installs aspla
 
 | Input | Default | What it does |
 |---|---|---|
-| `version` | `latest` | Release to install, such as `v0.1.0-alpha.10`. |
+| `version` | `latest` | Release to install, such as `v0.1.0-beta.1`. |
 | `run-as` | `tfrun` | Linux only. The OS user Terraform runs as, created if needed. The action refuses an existing user it didn't create, and closes the runner's home directory to it. Set it to `""` to turn this off; `exec` then refuses to run without `--allow-same-user`. |
 
 ## Cancelled jobs

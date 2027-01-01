@@ -6,7 +6,7 @@ asplanned limits the credentials used for `terraform apply` (or `tofu apply`) to
 
 **[Documentation](https://geek0ps.github.io/asplanned/)** · [Quickstart](https://geek0ps.github.io/asplanned/quickstart/) · [GitHub Actions](https://geek0ps.github.io/asplanned/github-actions/) · [Threat model](https://geek0ps.github.io/asplanned/threat-model/)
 
-> **Status: early development.** Don't use it in production yet. It works: a weekly CI run applies, updates and destroys 12 `terraform-aws-modules` modules on real AWS (all passing as of v0.1.0-alpha.7). v0.1 is planned for January 2027.
+> **Status: beta on AWS, preview on Azure.** Try it on a test or staging account first. A CI run applies, updates and destroys 12 `terraform-aws-modules` modules on real AWS. Flags and output may still change before v0.1, planned for January 2027. If something doesn't work, please [open an issue](https://github.com/geek0ps/asplanned/issues).
 
 [![Terminal recording: a malicious provider runs under asplanned. Terraform creates the SNS topic in the plan, and AWS denies the provider's attempts to create an IAM user and stop CloudTrail.](docs/assets/demo/with-asplanned.gif)](https://geek0ps.github.io/asplanned/demo/)
 
