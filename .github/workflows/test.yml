@@ -53,4 +53,6 @@ jobs:
       - name: The metadata service is blocked for tfrun only
         run: ASPLANNED_TEST_RUN_AS=tfrun go test -count=1 -v -run TestMetadataLive ./internal/runner
       - name: Install the latest release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: for _ in 1 2 3; do scripts/install.sh latest "$RUNNER_TEMP/latest"; done
