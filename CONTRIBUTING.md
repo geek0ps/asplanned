@@ -65,6 +65,8 @@ pip install --require-hashes -r docs-requirements.txt
 zensical serve
 ```
 
+The published site also has the docs of earlier releases, built from their tags. `scripts/build-docs.py` builds all of them into `site/`.
+
 ## Licence
 
 Contributions are accepted under the [Apache-2.0 licence](LICENSE).

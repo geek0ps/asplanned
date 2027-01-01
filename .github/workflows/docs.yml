@@ -1,13 +1,14 @@
 # Builds the documentation site (mkdocs.yml, docs/) and publishes it to
-# GitHub Pages. Publishing is off until Pages is set to deploy from GitHub
+# GitHub Pages, with a version picker (scripts/build-docs.py). Merging the
+# formula for a new release adds that release. Publishing is off until Pages is set to deploy from GitHub
 # Actions and the repository variable DOCS_PAGES_ENABLED is "true".
 name: docs
 on:
   push:
     branches: [main]
-    paths: [docs/**, mkdocs.yml, docs-requirements.txt, .github/workflows/docs.yml]
+    paths: [docs/**, mkdocs.yml, docs-requirements.txt, scripts/build-docs.py, Formula/**, .github/workflows/docs.yml]
   pull_request:
-    paths: [docs/**, mkdocs.yml, docs-requirements.txt, .github/workflows/docs.yml]
+    paths: [docs/**, mkdocs.yml, docs-requirements.txt, scripts/build-docs.py, Formula/**, .github/workflows/docs.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,12 +22,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # the earlier releases' docs are built from their tags
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - run: |
           pip install --require-hashes --only-binary=:all: -r docs-requirements.txt
-      - run: zensical build --clean --strict
+      - run: scripts/build-docs.py
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site
