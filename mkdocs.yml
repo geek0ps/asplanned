@@ -74,6 +74,8 @@ nav:
   - Guides:
       - GitHub Actions: github-actions.md
       - Other CI systems: other-ci.md
+      - Settings file: settings.md
+      - State in S3: state.md
       - Atlantis: atlantis.md
       - Run Terraform as another user: run-as.md
       - Limit by tag: tags.md

@@ -51,7 +51,7 @@ func TestDocsFlags(t *testing.T) {
 	}
 	def := regexp.MustCompile(`fs\.\w+\((?:&[\w.]+, )?"([a-z-]+)"`)
 	n := 0
-	for _, src := range []string{"main.go", "azure.go"} {
+	for _, src := range []string{"main.go", "azure.go", "setup.go"} {
 		b, err := os.ReadFile(src)
 		if err != nil {
 			t.Fatal(err)

@@ -166,3 +166,27 @@ func stripIndexes(addr string) string {
 	}
 	return string(b)
 }
+
+// ProviderRegion is the region the plan's aws provider blocks set, if they
+// all set the same one as a plain string.
+func (p *Plan) ProviderRegion() string {
+	if p.Configuration == nil {
+		return ""
+	}
+	region := ""
+	for _, c := range p.Configuration.ProviderConfig {
+		if c.Name != "aws" {
+			continue
+		}
+		var e expression
+		if err := json.Unmarshal(c.Expressions["region"], &e); err != nil {
+			return ""
+		}
+		s, _ := e.ConstantValue.(string)
+		if s == "" || (region != "" && s != region) {
+			return ""
+		}
+		region = s
+	}
+	return region
+}

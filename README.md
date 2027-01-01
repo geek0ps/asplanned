@@ -6,7 +6,7 @@ asplanned limits the credentials used for `terraform apply` (or `tofu apply`) to
 
 **[Documentation](https://geek0ps.github.io/asplanned/)** · [Quickstart](https://geek0ps.github.io/asplanned/quickstart/) · [GitHub Actions](https://geek0ps.github.io/asplanned/github-actions/) · [Threat model](https://geek0ps.github.io/asplanned/threat-model/)
 
-> **Status: early development.** Don't use it in production yet. `asplanned policy` and `asplanned exec` work: a weekly CI run applies, updates and destroys 12 `terraform-aws-modules` modules on real AWS (all passing as of v0.1.0-alpha.7). v0.1 is planned for January 2027.
+> **Status: early development.** Don't use it in production yet. It works: a weekly CI run applies, updates and destroys 12 `terraform-aws-modules` modules on real AWS (all passing as of v0.1.0-alpha.7). v0.1 is planned for January 2027.
 
 [![Terminal recording: a malicious provider runs under asplanned. Terraform creates the SNS topic in the plan, and AWS denies the provider's attempts to create an IAM user and stop CloudTrail.](docs/assets/demo/with-asplanned.gif)](https://geek0ps.github.io/asplanned/demo/)
 
@@ -40,15 +40,18 @@ There are also [signed binaries and a GitHub Action](https://geek0ps.github.io/a
 terraform plan -out=plan.tfplan
 
 # See the permissions the plan needs. This changes nothing.
-terraform show -json plan.tfplan > plan.json
-asplanned policy --region eu-west-1 --account 111122223333 plan.json
+asplanned policy plan.tfplan
+
+# Print the Terraform for an apply role. Apply it once.
+asplanned setup --principal arn:aws:iam::111122223333:role/admin --region eu-west-1
 
 # Apply with credentials limited to the plan
-asplanned exec --role arn:aws:iam::111122223333:role/apply --plan plan.tfplan --region eu-west-1 \
-  -- terraform apply plan.tfplan
+asplanned apply --role arn:aws:iam::111122223333:role/asplanned-apply --region eu-west-1 plan.tfplan
 ```
 
-On Linux, `exec` also needs [`--run-as USER`](https://geek0ps.github.io/asplanned/run-as/), which runs Terraform as a separate OS user, or `--allow-same-user`. The role needs [a few permissions](https://geek0ps.github.io/asplanned/permissions/) for asplanned itself.
+The role, the region and [where your state is](https://geek0ps.github.io/asplanned/state/) can go in [`asplanned.toml`](https://geek0ps.github.io/asplanned/settings/). In GitHub Actions, [one step](https://geek0ps.github.io/asplanned/github-actions/) plans and applies.
+
+On Linux, `apply` also needs [`--run-as USER`](https://geek0ps.github.io/asplanned/run-as/), which runs Terraform as a separate OS user, or `--allow-same-user`. The role needs [a few permissions](https://geek0ps.github.io/asplanned/permissions/) for asplanned itself.
 
 ## How it works
 

@@ -11,6 +11,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	iofs "io/fs"
 	"maps"
 	"os"
 	"os/exec"
@@ -36,8 +37,16 @@ var version = "dev"
 const usage = `asplanned: Terraform applies exactly as planned.
 
 Usage:
-  asplanned policy [--region R] [--account ID] [--boundary ARN] [--tag KEY=VALUE] plan.json
-      Print the session policy the plan needs. Use - to read stdin.
+  asplanned policy [--json] [--region R] [--account ID] [--boundary ARN] [--tag KEY=VALUE] plan.tfplan
+      Show the permissions the plan needs. This changes nothing. It also reads
+      the output of terraform show -json, and - reads that from stdin.
+
+  asplanned apply [--role ARN] [--region R] [--state s3://BUCKET/KEY] [exec's other flags] plan.tfplan
+      Apply the plan with credentials limited to it. Settings can also come
+      from asplanned.toml. The same as exec -- terraform apply plan.tfplan.
+
+  asplanned setup (--github OWNER/REPO [--branch B | --environment E] | --principal ARN) --region R [--state s3://BUCKET/KEY]
+      Print the Terraform for the roles asplanned needs.
 
   asplanned exec --role ARN --plan plan.tfplan [--region R] [--duration 15m] [--boundary ARN] [--tag KEY=VALUE] [--github-oidc | --web-identity-token-file F] [--run-as USER | --allow-same-user] [--verify-events] [--dry-run] -- terraform apply plan.tfplan
       Assume ARN with session policies limited to the plan, run the command
@@ -64,6 +73,10 @@ func main() {
 		err = cmdPolicy(os.Args[2:])
 	case "exec":
 		err = cmdExec(os.Args[2:])
+	case "apply":
+		err = cmdApply(os.Args[2:])
+	case "setup":
+		err = cmdSetup(os.Args[2:])
 	case "types":
 		fmt.Println(strings.Join(awsmap.Supported(), "\n"))
 		fmt.Println(strings.Join(azmap.Supported(), "\n"))
@@ -80,6 +93,9 @@ func main() {
 		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)
 	}
+	if errors.Is(err, flag.ErrHelp) {
+		return
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "asplanned:", err)
 		var ee *exec.ExitError
@@ -92,39 +108,72 @@ func main() {
 
 func cmdPolicy(args []string) error {
 	fs := flag.NewFlagSet("policy", flag.ContinueOnError)
-	region := fs.String("region", os.Getenv("AWS_REGION"), "AWS region the plan applies to")
-	account := fs.String("account", "", "AWS account ID the plan applies to")
+	asJSON := fs.Bool("json", false, "print the IAM policy as JSON instead of a summary")
+	config := fs.String("config", "", "settings file (default asplanned.toml in the current directory, if there is one)")
+	role := fs.String("role", "", "ARN of the apply role, to take the account from")
+	region := fs.String("region", "", "AWS region the plan applies to (default $AWS_REGION, else the plan's provider)")
+	account := fs.String("account", "", "AWS account ID the plan applies to (default the role's, else the one your AWS credentials are for)")
 	partition := fs.String("partition", "aws", "AWS partition")
 	boundary := fs.String("boundary", "", "permissions boundary policy ARN that every role the plan touches must have")
 	tagFlag := fs.String("tag", "", "KEY=VALUE tag that resources without exact ARNs must carry; their writes are limited to resources with it")
 	vpcs := fs.String("existing-vpcs", "", "comma-separated IDs of the VPCs that already exist in the region, or none; needed with --tag when the plan creates a VPC and manages its defaults")
 	auditOff := fs.String("allow-audit-off", "", "comma-separated resource addresses allowed to stop or delete audit logging (CloudTrail, GuardDuty, Config)")
-	if err := fs.Parse(args); err != nil {
+	tool := addToolFlag(fs)
+	st := addStateFlags(fs)
+	pos, err := parseAnywhere(fs, args)
+	if err != nil {
+		return err
+	}
+	runAs := os.Getenv("ASPLANNED_RUN_AS")
+	if err := applyConfig(fs, *config, runAs); err != nil {
 		return err
 	}
 	allowAuditOff(*auditOff)
-	if fs.NArg() != 1 {
-		return errors.New("policy needs one plan JSON file (or -)")
+	if len(pos) != 1 {
+		return errors.New("policy needs one plan, for example: asplanned policy plan.tfplan")
 	}
-	if *region == "" || *account == "" {
-		return errors.New("policy needs --region and --account")
+	p, err := readPlan(pos[0], *tool, runAs)
+	if err != nil {
+		return err
 	}
-	var r io.Reader = os.Stdin
-	if fs.Arg(0) != "-" {
-		f, err := os.Open(fs.Arg(0))
+	if *role != "" {
+		part, acct, err := parseRoleARN(*role)
 		if err != nil {
 			return err
 		}
-		defer f.Close()
-		r = f
+		if *account == "" {
+			*partition, *account = part, acct
+		}
 	}
-	p, err := tfplan.Parse(r)
-	if err != nil {
-		return err
+	if *region == "" {
+		*region = os.Getenv("AWS_REGION")
+	}
+	if *region == "" {
+		if *region = p.ProviderRegion(); *region != "" {
+			fmt.Fprintf(os.Stderr, "asplanned: using region %s from the plan's provider\n", *region)
+		}
+	}
+	if *region == "" {
+		return errors.New("policy needs the region: pass --region, or set AWS_REGION")
+	}
+	if *account == "" {
+		if *partition, *account, err = runner.CallerAccount(context.Background(), *region); err != nil {
+			return fmt.Errorf("policy needs the AWS account: pass --account ID (or --role), or sign in to AWS so it can be looked up: %w", err)
+		}
+		fmt.Fprintf(os.Stderr, "asplanned: using account %s, from your AWS credentials\n", *account)
 	}
 	tag, err := parseTag(*tagFlag)
 	if err != nil {
 		return err
+	}
+	loc, err := parseState(*st, *region)
+	if err != nil {
+		return err
+	}
+	if backend, err := readBackend("."); err == nil {
+		if err := checkBackend(backend, *st, loc, *region); err != nil {
+			fmt.Fprintln(os.Stderr, "asplanned: warning: an apply would stop here:", err)
+		}
 	}
 	target := awsmap.Target{Partition: *partition, Region: *region, Account: *account, Boundary: *boundary, Tag: tag}
 	if *vpcs != "" {
@@ -137,12 +186,12 @@ func cmdPolicy(args []string) error {
 	if err != nil {
 		return err
 	}
-	b, _ := json.Marshal(doc)
-	fmt.Println(string(b))
+	doc.Statement = append(doc.Statement, loc.statements(*partition, *account)...)
+	b := printPolicy(doc, *asJSON)
 	if !awsmap.ExpectSensitive(p, target).Empty() {
 		fmt.Fprintln(os.Stderr, "asplanned: warning: this plan has IAM users or groups, OIDC providers, KMS keys or audit logging. IAM can't limit everything these writes contain (policy documents, group members, audit settings), so this policy relies on the check `asplanned exec` runs after the apply. Using it without that check is not safe.")
 	}
-	if len(b) > policy.MaxInlineChars {
+	if *asJSON && len(b) > policy.MaxInlineChars {
 		parts, err := policy.Split(doc)
 		if err != nil {
 			return err
@@ -152,10 +201,72 @@ func cmdPolicy(args []string) error {
 	return nil
 }
 
+// printPolicy prints the policy, as JSON or as a summary, and returns the
+// JSON.
+func printPolicy(doc policy.Document, asJSON bool) []byte {
+	b, _ := json.Marshal(doc)
+	if asJSON {
+		fmt.Println(string(b))
+	} else {
+		printSummary(os.Stdout, doc)
+	}
+	return b
+}
+
+// readPlan reads a saved plan, or the JSON from `terraform show -json`. A
+// saved plan is a zip file, which Terraform has to read: that starts the
+// plan's providers, so it runs with no credentials and as the run-as user if
+// there is one, as exec does.
+func readPlan(name, tool, runAs string) (*tfplan.Plan, error) {
+	if name == "-" {
+		return tfplan.Parse(os.Stdin)
+	}
+	f, err := os.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	head := make([]byte, 2)
+	if _, err := io.ReadFull(f, head); err != nil || string(head) != "PK" {
+		return tfplan.Parse(io.MultiReader(bytes.NewReader(head), f))
+	}
+	bin, err := toolBinary(tool)
+	if err != nil {
+		return nil, err
+	}
+	sb, unlock, err := runAsOpts{user: runAs, allowSame: true}.sandbox(false)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	js, err := sb.ShowJSON(bin, name, "")
+	if err != nil {
+		return nil, err
+	}
+	return tfplan.Parse(bytes.NewReader(js))
+}
+
+// addToolFlag adds --tool.
+func addToolFlag(fs *flag.FlagSet) *string {
+	return fs.String("tool", "", "terraform or tofu, when both are installed: the one that made the plan")
+}
+
+// addStateFlags adds the flags that say where the state is.
+func addStateFlags(fs *flag.FlagSet) *stateFlags {
+	var f stateFlags
+	fs.StringVar(&f.url, "state", "", "s3://BUCKET/KEY of the state, if Terraform keeps it in S3, so the limited credentials can read and save it; none if the backend has credentials of its own")
+	fs.StringVar(&f.region, "state-region", "", "region of the state bucket, if it isn't the plan's")
+	fs.StringVar(&f.lockTable, "state-lock-table", "", "DynamoDB table that locks the state, if the backend uses one")
+	fs.StringVar(&f.kmsKey, "state-kms-key", "", "ARN of the KMS key that encrypts the state, if it has its own")
+	return &f
+}
+
 // execOpts are the AWS exec flags.
 type execOpts struct {
 	role, planFile, region, boundary, tag, tokenFile, auditOff string
-	dryRun, githubOIDC, verifyEvents                           bool
+	config, tool                                               string
+	dryRun, asJSON, githubOIDC, verifyEvents                   bool
+	state                                                      *stateFlags
 	runAs                                                      runAsOpts
 	duration                                                   time.Duration
 	cmdArgs                                                    []string
@@ -164,10 +275,22 @@ type execOpts struct {
 func parseExecFlags(args []string) (execOpts, error) {
 	var o execOpts
 	fs := flag.NewFlagSet("exec", flag.ContinueOnError)
-	fs.StringVar(&o.role, "role", "", "ARN of the apply role")
 	fs.StringVar(&o.planFile, "plan", "", "saved plan file (from terraform plan -out)")
-	fs.StringVar(&o.region, "region", os.Getenv("AWS_REGION"), "AWS region")
-	fs.BoolVar(&o.dryRun, "dry-run", false, "print the session policy and stop")
+	addExecFlags(fs, &o)
+	if err := fs.Parse(args); err != nil {
+		return o, err
+	}
+	o.cmdArgs = fs.Args()
+	return o, applyConfig(fs, o.config, o.runAs.user)
+}
+
+// addExecFlags adds the flags exec and apply share.
+func addExecFlags(fs *flag.FlagSet, o *execOpts) {
+	fs.StringVar(&o.config, "config", "", "settings file (default asplanned.toml in the current directory, if there is one)")
+	fs.StringVar(&o.role, "role", "", "ARN of the apply role")
+	fs.StringVar(&o.region, "region", "", "AWS region (default $AWS_REGION)")
+	fs.BoolVar(&o.dryRun, "dry-run", false, "show the permissions the plan needs and stop")
+	fs.BoolVar(&o.asJSON, "json", false, "with --dry-run, print the IAM policy as JSON instead of a summary")
 	fs.StringVar(&o.boundary, "boundary", "", "permissions boundary policy ARN that every role the plan touches must have")
 	fs.StringVar(&o.tag, "tag", "", "KEY=VALUE tag that resources without exact ARNs must carry; their writes are limited to resources with it")
 	fs.StringVar(&o.tokenFile, "web-identity-token-file", "", "assume --role directly with the OIDC token in this file, instead of current AWS credentials")
@@ -177,11 +300,8 @@ func parseExecFlags(args []string) (execOpts, error) {
 	fs.BoolVar(&allowUnchecked, "allow-unchecked", false, "after the apply, only warn about IAM documents and audit settings that weren't known at plan time, instead of failing")
 	addRunAsFlags(fs, &o.runAs)
 	fs.BoolVar(&o.verifyEvents, "verify-events", false, "after the run, wait up to 15 minutes for the session's CloudTrail events and fail on writes outside the plan's session policy (needs cloudtrail:LookupEvents)")
-	if err := fs.Parse(args); err != nil {
-		return o, err
-	}
-	o.cmdArgs = fs.Args()
-	return o, nil
+	fs.StringVar(&o.tool, "tool", "", "for apply: terraform or tofu, when both are installed: the one that made the plan")
+	o.state = addStateFlags(fs)
 }
 
 // assumer gets sessions of the apply role, the way the flags say.
@@ -267,7 +387,8 @@ func sessionDocs(doc policy.Document, partition, region string) ([]policy.Docume
 	d := policy.Document{Version: doc.Version}
 	d.Statement = append(d.Statement, policy.Statement{Sid: "Probe", Effect: "Allow", Action: runner.ProbeAction, Resource: "*"})
 	for _, st := range doc.Statement {
-		if st.Sid != "Reads" {
+		// State statements have their own region: the bucket's.
+		if st.Sid != "Reads" && !strings.HasPrefix(st.Sid, stateSid) {
 			cond := map[string]map[string][]string{}
 			for op, kv := range st.Condition {
 				cond[op] = maps.Clone(kv)
@@ -318,13 +439,30 @@ func cmdExec(args []string) error {
 	if err != nil {
 		return err
 	}
+	return runExec(o)
+}
+
+func runExec(o execOpts) error {
 	allowAuditOff(o.auditOff)
 	cmdArgs := o.cmdArgs
+	if o.region == "" {
+		o.region = os.Getenv("AWS_REGION")
+	}
 	if o.duration < 15*time.Minute || o.duration > 12*time.Hour {
 		return errors.New("--duration must be between 15m and 12h")
 	}
-	if o.role == "" || o.planFile == "" || o.region == "" {
-		return errors.New("exec needs --role, --plan and --region (or AWS_REGION)")
+	var missing []string
+	if o.role == "" {
+		missing = append(missing, "--role ARN")
+	}
+	if o.planFile == "" {
+		missing = append(missing, "--plan FILE")
+	}
+	if o.region == "" {
+		missing = append(missing, "--region (or AWS_REGION)")
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("missing %s. The role and region can also be set in %s; `asplanned setup --help` creates the role", strings.Join(missing, ", "), configName)
 	}
 	if o.tokenFile != "" && o.githubOIDC {
 		return errors.New("use --web-identity-token-file or --github-oidc, not both")
@@ -334,6 +472,19 @@ func cmdExec(args []string) error {
 	}
 	partition, account, err := parseRoleARN(o.role)
 	if err != nil {
+		return err
+	}
+	loc, err := parseState(*o.state, o.region)
+	if err != nil {
+		return err
+	}
+	backend, err := readBackend(".")
+	if errors.Is(err, iofs.ErrPermission) && o.runAs.user != "" {
+		fmt.Fprintf(os.Stderr, "asplanned: warning: can't read the backend %s set up, so the state settings weren't checked: %v\n", o.runAs.user, err)
+	} else if err != nil {
+		return err
+	}
+	if err := checkBackend(backend, *o.state, loc, o.region); err != nil {
 		return err
 	}
 	sb, unlock, err := o.runAs.sandbox(o.dryRun)
@@ -367,11 +518,12 @@ func cmdExec(args []string) error {
 	if err != nil {
 		return err
 	}
-	b, _ := json.Marshal(doc)
+	doc.Statement = append(doc.Statement, loc.statements(partition, account)...)
 	if o.dryRun {
-		fmt.Println(string(b))
+		printPolicy(doc, o.asJSON)
 		return nil
 	}
+	b, _ := json.Marshal(doc)
 	if runner.MetadataReachable() {
 		fmt.Fprintln(os.Stderr, "asplanned: warning: the EC2 instance metadata service is reachable. A malicious provider could use it to get the instance role's credentials. Block it for this job.")
 	}

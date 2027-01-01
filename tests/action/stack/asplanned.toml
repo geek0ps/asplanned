@@ -1,0 +1,3 @@
+# Settings for the action's test. The role doesn't exist.
+role   = "arn:aws:iam::111122223333:role/apply"
+region = "eu-west-1"
