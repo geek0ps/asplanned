@@ -37,8 +37,8 @@ asplanned limits the credentials `terraform apply` runs with to the changes in t
 
 Works with Terraform and OpenTofu, on AWS and, in preview, Azure. You don't change your Terraform code or your providers: you put `asplanned exec` in front of the apply.
 
-!!! warning "Early development"
-    asplanned is a pre-release. Don't use it in production yet.
+!!! note "Beta"
+    asplanned is in beta on AWS and a preview on Azure. Try it on a test or staging account first, and [tell us what doesn't work](https://github.com/geek0ps/asplanned/issues). Flags and output may still change before v0.1.
 
 ## Why
 

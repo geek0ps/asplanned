@@ -120,7 +120,7 @@ Prints the Terraform for the roles asplanned needs, and changes nothing. [How to
 
 | Flag | What it does |
 |---|---|
-| `--github OWNER/REPO` | The repository whose GitHub Actions jobs apply. |
+| `--github OWNER/REPO` | The repository whose GitHub Actions jobs apply. `setup` asks GitHub, through [`gh`](https://cli.github.com), whether its tokens name it with numeric IDs. Without `gh`, pass `OWNER@ID/REPO@ID` yourself if they do. |
 | `--branch` | With `--github`: the branch that may apply. Default: `main`. |
 | `--environment` | With `--github`: the GitHub environment that may apply, instead of a branch. |
 | `--subject` | With `--github`: the exact OIDC subject that may apply, if yours has [another format](github-actions.md#the-apply-role). |

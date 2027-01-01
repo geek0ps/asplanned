@@ -1,14 +1,18 @@
 package main
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"regexp"
 	"strings"
 	"text/template"
+	"time"
 )
 
 // setupOpts are the setup flags.
@@ -22,7 +26,7 @@ type setupOpts struct {
 // Everything that goes into the printed Terraform is checked against these,
 // so a value can't add configuration of its own.
 var (
-	githubRepo   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+$`)
+	githubRepo   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*(@[0-9]+/[A-Za-z0-9_.-]+@[0-9]+|/[A-Za-z0-9_.-]+)$`)
 	gitRef       = regexp.MustCompile(`^[A-Za-z0-9_./-]+$`)
 	envName      = regexp.MustCompile(`^[A-Za-z0-9_. -]+$`)
 	oidcSubject  = regexp.MustCompile(`^repo:[A-Za-z0-9_.@/-]+(:[A-Za-z0-9_.@/ -]+)+$`)
@@ -33,7 +37,7 @@ var (
 func cmdSetup(args []string) error {
 	var o setupOpts
 	fs := flag.NewFlagSet("setup", flag.ContinueOnError)
-	fs.StringVar(&o.github, "github", "", "OWNER/REPO whose GitHub Actions jobs apply")
+	fs.StringVar(&o.github, "github", "", "OWNER/REPO, or OWNER@ID/REPO@ID, whose GitHub Actions jobs apply")
 	fs.StringVar(&o.branch, "branch", "", "with --github: the branch that may apply (default main)")
 	fs.StringVar(&o.environment, "environment", "", "with --github: the GitHub environment that may apply, instead of a branch")
 	fs.StringVar(&o.subject, "subject", "", "with --github: the exact OIDC subject that may apply, if yours has another format")
@@ -50,6 +54,12 @@ func cmdSetup(args []string) error {
 	if len(pos) > 0 {
 		return fmt.Errorf("setup takes no arguments, got %q", pos[0])
 	}
+	if o.github != "" && o.subject == "" && githubRepo.MatchString(o.github) && !strings.Contains(o.github, "@") {
+		repo := o.github
+		if o.github, err = githubPrefix(repo, ghSubject); err != nil {
+			return err
+		}
+	}
 	if err := writeSetup(os.Stdout, o); err != nil {
 		return err
 	}
@@ -61,6 +71,52 @@ func cmdSetup(args []string) error {
        terraform output -raw asplanned_toml > `+configName+`
 `)
 	return nil
+}
+
+// ghSubject asks GitHub, through the gh command, how the repository's OIDC
+// subjects start. Only gh has the user's sign-in, which private repositories
+// need.
+func ghSubject(repo string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	return exec.CommandContext(ctx, "gh", "api", "--hostname", "github.com", "repos/"+repo+"/actions/oidc/customization/sub").Output()
+}
+
+var ownerRepoIDs = regexp.MustCompile(`@[0-9]+`)
+
+// githubPrefix returns the repository as its OIDC subjects name it. Newer
+// repositories send numeric IDs (OWNER@ID/REPO@ID) so that someone who takes
+// over an old name can't use its roles. A trust policy with the other format
+// never matches.
+func githubPrefix(repo string, lookup func(string) ([]byte, error)) (string, error) {
+	b, err := lookup(repo)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, `asplanned: warning: couldn't ask GitHub for the subject format of %s (is gh installed and signed in?).
+  This trusts subjects that start with "repo:%s:". Newer repositories send numeric IDs
+  instead, and AWS then refuses the token. Check sub_claim_prefix in:
+    gh api repos/%s/actions/oidc/customization/sub
+  and if it has IDs, run setup again with --github OWNER@ID/REPO@ID.
+`, repo, repo, repo)
+		return repo, nil
+	}
+	var c struct {
+		UseDefault *bool  `json:"use_default"`
+		Prefix     string `json:"sub_claim_prefix"`
+	}
+	if err := json.Unmarshal(b, &c); err != nil {
+		return "", fmt.Errorf("reading the subject format of %s: %w", repo, err)
+	}
+	if c.UseDefault != nil && !*c.UseDefault {
+		return "", fmt.Errorf("%s has a custom OIDC subject format. Pass the exact subject its jobs send with --subject", repo)
+	}
+	if c.Prefix == "" {
+		return repo, nil
+	}
+	got := strings.TrimPrefix(c.Prefix, "repo:")
+	if !githubRepo.MatchString(got) || !strings.EqualFold(ownerRepoIDs.ReplaceAllString(got, ""), repo) {
+		return "", fmt.Errorf("GitHub says the subjects of %s start with %q. If the repository was renamed, use its new name", repo, c.Prefix)
+	}
+	return got, nil
 }
 
 type setupData struct {
@@ -91,7 +147,7 @@ func writeSetup(w io.Writer, o setupOpts) error {
 		}
 	} else {
 		if !githubRepo.MatchString(o.github) {
-			return errors.New("--github must be OWNER/REPO")
+			return errors.New("--github must be OWNER/REPO or OWNER@ID/REPO@ID")
 		}
 		n := 0
 		for _, v := range []string{o.branch, o.environment, o.subject} {

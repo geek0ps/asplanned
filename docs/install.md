@@ -19,7 +19,7 @@
 === "GitHub Actions"
 
     ```yaml
-    - uses: geek0ps/asplanned@v0.1.0-alpha.10
+    - uses: geek0ps/asplanned@v0.1.0-beta.1
     ```
 
     The action downloads the release for the runner and checks its signature and checksum. See [GitHub Actions](github-actions.md).
