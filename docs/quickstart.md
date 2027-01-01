@@ -25,9 +25,10 @@ With OpenTofu, use `tofu` in place of `terraform` throughout.
 ## 2. See what the plan needs
 
 ```bash
-terraform show -json plan.tfplan > plan.json
-asplanned policy --region eu-west-1 --account 111122223333 plan.json
+asplanned policy plan.tfplan
 ```
+
+It takes the region from `AWS_REGION` or your provider block, and the account from your AWS credentials. You can also pass `--region` and `--account`.
 
 First, asplanned says how tightly it could limit each resource:
 
@@ -35,54 +36,68 @@ First, asplanned says how tightly it could limit each resource:
 asplanned: 2 resources limited to exact ARNs, 0 by tag, 0 to actions only
 ```
 
-Then it prints the session policy. Formatted, the two write statements are:
+Then it shows the permissions:
 
-```json
-{
-  "Effect": "Allow",
-  "Action": ["s3:CreateBucket", "s3:PutBucketOwnershipControls", "s3:PutBucketTagging"],
-  "Resource": ["arn:aws:s3:::acme-reports", "arn:aws:s3:::acme-reports/*"]
-},
-{
-  "Effect": "Allow",
-  "Action": ["sqs:CreateQueue", "sqs:SetQueueAttributes", "sqs:TagQueue"],
-  "Resource": "arn:aws:sqs:eu-west-1:111122223333:report-jobs"
-}
+```text
+The apply may make these changes:
+
+  arn:aws:s3:::acme-reports
+  arn:aws:s3:::acme-reports/*
+      s3:CreateBucket, s3:PutBucketOwnershipControls, s3:PutBucketTagging
+
+  arn:aws:sqs:eu-west-1:111122223333:report-jobs
+      sqs:CreateQueue, sqs:SetQueueAttributes, sqs:TagQueue
+
+It may read, on any resource:
+
+      s3:Get*, s3:List*, sqs:Get*, sqs:List*, sts:GetCallerIdentity
+
+Everything else is denied. For the IAM policy, add --json.
 ```
 
-A third statement allows S3 and SQS reads on everything. [Reads stay broad](threat-model.md#what-it-doesnt-protect-against).
+[Reads stay broad](threat-model.md#what-it-doesnt-protect-against).
 
 If the plan has a resource AWS picks the ID for, such as a VPC, you'll see it listed as `actions only`. [Limit it by tag](tags.md) to tighten it.
 
 ## 3. Set up an apply role
 
-`exec` assumes an IAM role that has whatever your applies may need. It can be the broad role you use today: asplanned narrows each session to the plan, so the role is the upper limit.
+`apply` assumes an IAM role that has whatever your applies may need. asplanned narrows each session to the plan, so the role is the upper limit.
 
-You need permission to assume that role and to manage policies under `/asplanned/`. [Permissions asplanned needs](permissions.md) has both policies.
+`asplanned setup` prints the Terraform for it. Use the ARN of the role or user you sign in with:
+
+```bash
+asplanned setup --principal arn:aws:iam::111122223333:role/admin --region eu-west-1 > setup.tf
+```
+
+Put that file in a new directory, read it, and apply it once with your own credentials. Terraform asks which policies the role gets. Attach the policy in the `runner_policy_arn` output to your own role or user if it isn't an admin.
+
+Then save the settings next to your Terraform code:
+
+```bash
+terraform output -raw asplanned_toml > ../my-stack/asplanned.toml
+```
+
+If you have a role already, write [`asplanned.toml`](settings.md) yourself and check [the permissions asplanned needs](permissions.md). If your state is in S3, [add it there](state.md).
 
 ## 4. Apply
 
 === "macOS and Windows"
 
     ```bash
-    asplanned exec --role arn:aws:iam::111122223333:role/apply \
-      --plan plan.tfplan --region eu-west-1 \
-      -- terraform apply plan.tfplan
+    asplanned apply plan.tfplan
     ```
 
 === "Linux"
 
     ```bash
-    asplanned exec --role arn:aws:iam::111122223333:role/apply \
-      --plan plan.tfplan --region eu-west-1 --allow-same-user \
-      -- terraform apply plan.tfplan
+    asplanned apply --allow-same-user plan.tfplan
     ```
 
     `--allow-same-user` is fine for trying it out on your own machine. For CI and shared machines, [run Terraform as another user](run-as.md) instead.
 
 To see what would be granted without running anything, add `--dry-run`.
 
-asplanned assumes the role, runs the command after `--`, revokes the credentials when it exits, and checks IAM against the plan.
+asplanned assumes the role, runs `terraform apply`, revokes the credentials when it exits, and checks IAM against the plan.
 
 ## Next
 

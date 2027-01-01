@@ -13,6 +13,14 @@ asplanned found something it can't limit safely, so nothing was run. Each line n
 | `its tags aren't known until apply` | With `--tag`, set the tag with a value that's known at plan time, usually through `default_tags`. |
 | A name or ARN isn't known | Use a fixed name, or pass [`--tag`](tags.md#when-an-exact-arn-isnt-known). |
 
+### "Terraform keeps its state in S3"
+
+Copy the lines from the message to `asplanned.toml`, after checking they name the right state. [State in S3](state.md) explains each one.
+
+### "could have been changed by", the user Terraform runs as
+
+The settings file is somewhere the run-as user can write. [Keep it somewhere else](settings.md#who-can-change-it) and pass it with `--config`.
+
 ### "on Linux, exec needs --run-as USER"
 
 Create a dedicated user and [pass it with `--run-as`](run-as.md), or accept the risk with `--allow-same-user`.

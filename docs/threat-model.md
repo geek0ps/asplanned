@@ -12,6 +12,8 @@ This isn't theoretical. In September 2026, malicious look-alike providers were p
 
 **Reading data.** Reads stay broad, so a provider can read secrets in the resources it manages.
 
+**This stack's own state,** when it's [in S3](state.md). Terraform saves it with the same credentials its providers get, so a provider can read it and overwrite it.
+
 **What a planned IAM role or policy says.** IAM can limit *which* role a session writes, but not the contents of its policy. asplanned compares the contents with the plan after the apply and fails the run on a difference, but by then it has happened. A [permissions boundary](iam.md#permissions-boundary) caps what any planned role can do.
 
 **Other resources of the same kind,** when a resource is limited to [actions only](limits.md). A plan with an EKS node group allows `ec2:RunInstances`, so a provider could start extra instances, though not with a role the plan doesn't name. [Limit by tag](tags.md) to close most of this.

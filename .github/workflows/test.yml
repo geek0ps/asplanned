@@ -14,3 +14,39 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go vet ./... && go test ./...
+
+  # The plan half of the action (apply/action.yml) on a real runner. It needs
+  # no AWS account: the provider has made-up keys and checks nothing.
+  action:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [terraform, tofu]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: |
+          go build -o "$RUNNER_TEMP/bin/asplanned" ./cmd/asplanned
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      # Both with their default wrapper, as most workflows have them.
+      - if: matrix.tool == 'terraform'
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+      - if: matrix.tool == 'tofu'
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+      - uses: ./apply
+        with:
+          version: installed
+          directory: tests/action/stack
+          tool: ${{ matrix.tool }}
+          apply: "false"
+        env:
+          TF_VAR_name: from-the-job
+          TF_TOKEN_example_com: not-for-providers
+      - name: Nothing is left behind
+        run: |
+          if compgen -G '/tmp/asplanned-work.*' || compgen -G '/tmp/asplanned-home.*'; then exit 1; fi
+          if pgrep -u tfrun; then exit 1; fi
+      - run: tests/action/check.sh

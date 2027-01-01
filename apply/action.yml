@@ -1,0 +1,125 @@
+name: asplanned apply
+description: Plan with a read-only role, then apply with AWS credentials limited to that plan.
+author: geek0ps
+branding:
+  icon: shield
+  color: green
+inputs:
+  directory:
+    description: The Terraform root module, relative to the repository.
+    default: .
+  plan-role:
+    description: >-
+      ARN of the read-only role for init and plan, assumed with GitHub's OIDC
+      token. Leave it out to use the AWS credentials an earlier step set up.
+    default: ""
+  role:
+    description: ARN of the apply role. Default, role in asplanned.toml.
+    default: ""
+  region:
+    description: AWS region. Default, region in asplanned.toml.
+    default: ""
+  config:
+    description: Settings file, relative to the repository. Default, asplanned.toml in the directory, if there is one.
+    default: ""
+  apply:
+    description: >-
+      "true" to plan and apply. "false" to plan, show the permissions an apply
+      would get, and stop: for pull requests.
+    default: "true"
+  tool:
+    description: terraform or tofu. Default, the one that is installed.
+    default: ""
+  init-args:
+    description: More arguments for init, separated by spaces, such as -backend-config=prod.hcl.
+    default: ""
+  plan-args:
+    description: More arguments for plan, separated by spaces, such as -var-file=prod.tfvars.
+    default: ""
+  args:
+    description: More asplanned flags for the apply, separated by spaces, such as --duration 45m --verify-events.
+    default: ""
+  pass-env:
+    description: >-
+      Names of variables to pass to Terraform that hold credentials, separated
+      by commas, such as TF_TOKEN_app_terraform_io. Every provider can read them.
+    default: ""
+  version:
+    description: asplanned release to install. Default, the action's own version if it is used by tag, else the latest.
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Install asplanned
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        ACTION_REF: ${{ github.action_ref }}
+      run: |
+        "$GITHUB_ACTION_PATH/../scripts/action-apply.sh" install
+    - name: Create the user Terraform runs as
+      shell: bash
+      run: |
+        "$GITHUB_ACTION_PATH/../scripts/run-as-setup.sh" tfrun
+    - name: Read the settings
+      id: settings
+      shell: bash
+      env:
+        INPUT_DIRECTORY: ${{ inputs.directory }}
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_REGION: ${{ inputs.region }}
+      run: |
+        "$GITHUB_ACTION_PATH/../scripts/action-apply.sh" settings
+    # The plan credentials go to the next step only, not to the whole job.
+    - name: Assume the plan role
+      id: plan-role
+      if: inputs.plan-role != ''
+      uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+      with:
+        role-to-assume: ${{ inputs.plan-role }}
+        role-session-name: asplanned-plan
+        aws-region: ${{ steps.settings.outputs.region }}
+        output-credentials: true
+        output-env-credentials: false
+    - name: Plan
+      id: plan
+      shell: bash
+      env:
+        INPUT_TOOL: ${{ inputs.tool }}
+        INPUT_INIT_ARGS: ${{ inputs.init-args }}
+        INPUT_PLAN_ARGS: ${{ inputs.plan-args }}
+        INPUT_PASS_ENV: ${{ inputs.pass-env }}
+        INPUT_ROLE: ${{ inputs.role }}
+        INPUT_APPLY: ${{ inputs.apply }}
+        WORK: ${{ steps.settings.outputs.work }}
+        DIRECTORY: ${{ steps.settings.outputs.directory }}
+        CONFIG: ${{ steps.settings.outputs.config }}
+        REGION: ${{ steps.settings.outputs.region }}
+        PLAN_ACCESS_KEY_ID: ${{ steps.plan-role.outputs.aws-access-key-id }}
+        PLAN_SECRET_ACCESS_KEY: ${{ steps.plan-role.outputs.aws-secret-access-key }}
+        PLAN_SESSION_TOKEN: ${{ steps.plan-role.outputs.aws-session-token }}
+      run: |
+        "$GITHUB_ACTION_PATH/../scripts/action-apply.sh" plan
+    - name: Apply
+      if: inputs.apply == 'true' && steps.plan.outputs.changes == 'true'
+      shell: bash
+      env:
+        INPUT_ROLE: ${{ inputs.role }}
+        INPUT_ARGS: ${{ inputs.args }}
+        INPUT_PASS_ENV: ${{ inputs.pass-env }}
+        WORK: ${{ steps.settings.outputs.work }}
+        DIRECTORY: ${{ steps.settings.outputs.directory }}
+        CONFIG: ${{ steps.settings.outputs.config }}
+        REGION: ${{ steps.settings.outputs.region }}
+        TOOL: ${{ steps.plan.outputs.tool }}
+      # exec: asplanned takes the place of the shell, so it gets the signals
+      # of a cancelled job and can revoke the credentials.
+      run: |
+        exec "$GITHUB_ACTION_PATH/../scripts/action-apply.sh" apply
+    - name: Clean up
+      if: always()
+      shell: bash
+      env:
+        WORK: ${{ steps.settings.outputs.work }}
+      run: |
+        "$GITHUB_ACTION_PATH/../scripts/action-apply.sh" cleanup

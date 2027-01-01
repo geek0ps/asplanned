@@ -203,3 +203,23 @@ func descriptors(arns []string) []ststypes.PolicyDescriptorType {
 	}
 	return out
 }
+
+// CallerAccount returns the partition and account of the current AWS
+// credentials, from sts:GetCallerIdentity, which needs no permissions.
+func CallerAccount(ctx context.Context, region string) (partition, account string, err error) {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	cfg, err := config.LoadDefaultConfig(ctx, config.WithRegion(region))
+	if err != nil {
+		return "", "", fmt.Errorf("loading AWS credentials: %w", err)
+	}
+	out, err := sts.NewFromConfig(cfg).GetCallerIdentity(ctx, &sts.GetCallerIdentityInput{})
+	if err != nil {
+		return "", "", err
+	}
+	parts := strings.SplitN(aws.ToString(out.Arn), ":", 3)
+	if len(parts) != 3 || aws.ToString(out.Account) == "" {
+		return "", "", errors.New("AWS returned no account")
+	}
+	return parts[1], aws.ToString(out.Account), nil
+}

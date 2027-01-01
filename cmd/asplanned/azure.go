@@ -66,7 +66,7 @@ func cmdExecAzure(args []string) error {
 	}
 	defer unlock()
 
-	tf := tfBinary(cmdArgs)
+	tf, _ := tfBinary(cmdArgs, "")
 	js, err := sb.ShowJSON(tf, *planFile, "")
 	if err != nil {
 		return err

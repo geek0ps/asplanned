@@ -4,6 +4,26 @@ Two identities are involved on AWS. With `--github-oidc` or `--web-identity-toke
 
 For Azure, see [the two Azure identities](azure.md#set-up-two-identities).
 
+## Create them with `asplanned setup`
+
+`asplanned setup` prints the Terraform for everything on this page:
+
+=== "GitHub Actions"
+
+    ```bash
+    asplanned setup --github OWNER/REPO --region eu-west-1 > setup.tf
+    ```
+
+=== "Anything else"
+
+    ```bash
+    asplanned setup --principal arn:aws:iam::111122223333:role/ci --region eu-west-1 > setup.tf
+    ```
+
+It changes nothing itself. Read the file, and apply it once with your own admin credentials. Terraform asks for `apply_policy_arns`: the managed policies for the apply role, which are the most any apply may do. There's no default, because asplanned can't know what you need. [All the flags](cli.md#asplanned-setup).
+
+With `--github`, the plan role gets AWS's `ReadOnlyAccess`, which can also read data such as S3 objects. Replace it with something narrower if that matters to you.
+
 ## The identity that runs asplanned
 
 This is you, or the role your CI job starts with. It creates and deletes the [temporary session policies](revocation.md), and assumes the apply role:
@@ -51,6 +71,7 @@ Add these if your plans use them:
 
 | If you use | Add |
 |---|---|
+| [State in S3](state.md) | Read and write on the state object, read, write and delete on `KEY.tflock`, and `s3:ListBucket` on the bucket |
 | `--verify-events` | `cloudtrail:LookupEvents` |
 | `--tag`, with a plan that [creates a VPC and manages its defaults](tags.md#a-new-vpcs-default-resources) | `ec2:DescribeVpcs` |
 | KMS keys | `kms:ListKeys`, `kms:DescribeKey`, `kms:ListResourceTags`, `kms:GetKeyPolicy` |

@@ -23,9 +23,9 @@ on:
   workflow_dispatch:
     inputs:
       cloud:
-        description: Which clouds to test
+        description: Which clouds to test, or action for only the apply action on AWS
         type: choice
-        options: [all, aws, azure]
+        options: [all, aws, azure, action]
         default: all
       scenarios:
         description: Space-separated scenario names (empty for all free scenarios)
@@ -114,6 +114,55 @@ jobs:
             /srv/coverage/out/report.json
           if-no-files-found: ignore
           retention-days: 30
+
+  # The action (apply/action.yml), from OIDC to revoked credentials: creates
+  # one SQS queue, then destroys it. State is a local file that outlives the
+  # action's own copy of the repository.
+  aws-action:
+    if: >-
+      github.repository == 'geek0ps/asplanned' && github.ref == 'refs/heads/main' &&
+      vars.COVERAGE_AWS_ENABLED == 'true' && inputs.scenarios == '' &&
+      (github.event_name == 'schedule' || inputs.cloud == 'all' || inputs.cloud == 'aws' || inputs.cloud == 'action')
+    runs-on: ubuntu-24.04
+    environment: coverage
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TF_VAR_name: asplanned-coverage-ci-action-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+      - run: |
+          go build -o "$RUNNER_TEMP/bin/asplanned" ./cmd/asplanned
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          scripts/run-as-setup.sh tfrun
+          sudo install -d -o tfrun -m 700 /srv/action-state
+      - name: Create
+        uses: ./apply
+        with:
+          version: installed
+          directory: tests/action/live
+          plan-role: ${{ secrets.COVERAGE_AWS_READER_ROLE }}
+          role: ${{ secrets.COVERAGE_AWS_APPLY_ROLE }}
+          init-args: -backend-config=path=/srv/action-state/terraform.tfstate
+      - name: Destroy
+        if: always()
+        uses: ./apply
+        with:
+          version: installed
+          directory: tests/action/live
+          plan-role: ${{ secrets.COVERAGE_AWS_READER_ROLE }}
+          role: ${{ secrets.COVERAGE_AWS_APPLY_ROLE }}
+          init-args: -backend-config=path=/srv/action-state/terraform.tfstate
+          plan-args: -destroy
 
   azure:
     if: >-

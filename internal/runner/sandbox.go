@@ -73,6 +73,12 @@ func (s Sandbox) forUser(env []string) []string {
 	return out
 }
 
+// xdgDirs are where programs look for their files instead of HOME. sudo can
+// add them from /etc/environment, which on GitHub's runners points them at
+// the runner's own home: OpenTofu then prints a warning about its config
+// into the plan's JSON.
+var xdgDirs = []string{"XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR"}
+
 // command builds the command. With a user, the values travel in sudo's
 // environment and are named in --preserve-env, never on the command line,
 // which every user can read.
@@ -101,7 +107,11 @@ func (s Sandbox) command(args, env []string, home string) (*exec.Cmd, error) {
 	if len(names) > 0 {
 		argv = append(argv, "--preserve-env="+strings.Join(names, ","))
 	}
-	argv = append(argv, "--", "/usr/bin/env", "HOME="+home, bin)
+	argv = append(argv, "--", "/usr/bin/env")
+	for _, k := range xdgDirs {
+		argv = append(argv, "-u", k)
+	}
+	argv = append(argv, "HOME="+home, bin)
 	argv = append(argv, args[1:]...)
 	cmd := exec.Command("sudo", argv...)
 	cmd.Env = env
