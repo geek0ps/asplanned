@@ -25,11 +25,11 @@ if [ "$VERSION" = latest ]; then
     releases=$(curl -fsSL --retry 3 -K - "$api" <<< "header = \"Authorization: Bearer $GITHUB_TOKEN\"") || releases=
   fi
   if [ -z "$releases" ] && ! releases=$(curl -fsSL --retry 3 "$api"); then
-    echo "asplanned: couldn't look up the latest release on GitHub, which limits requests without a token; pass a version such as v0.1.0-beta.3, or set GITHUB_TOKEN" >&2
+    echo "asplanned: couldn't look up the latest release on GitHub, which limits requests without a token; pass a version such as v0.1.0-beta.4, or set GITHUB_TOKEN" >&2
     exit 1
   fi
   VERSION=$(sed -n 's/^ *"tag_name": *"\([^"]*\)".*/\1/p' <<< "$releases")
-  if [ -z "$VERSION" ]; then echo "asplanned: GitHub returned no release; pass a version such as v0.1.0-beta.3" >&2; exit 1; fi
+  if [ -z "$VERSION" ]; then echo "asplanned: GitHub returned no release; pass a version such as v0.1.0-beta.4" >&2; exit 1; fi
 fi
 case "$(uname -s)" in
   Linux) os=linux ;;
