@@ -35,10 +35,16 @@ asplanned limits the credentials `terraform apply` runs with to the changes in t
 </div>
 </div>
 
-Works with Terraform and OpenTofu, on AWS and, in preview, Azure. You don't change your Terraform code or your providers: you put `asplanned exec` in front of the apply.
+Works with Terraform and OpenTofu, on AWS and, in preview, Azure. You don't change your Terraform code or your providers: you run `asplanned apply` instead of `terraform apply`.
 
 !!! note "Beta"
-    asplanned is in beta on AWS and a preview on Azure. Try it on a test or staging account first, and [tell us what doesn't work](https://github.com/geek0ps/asplanned/issues). Flags and output may still change before v0.1.
+    You can use asplanned in any AWS environment, including production. Azure support is a preview. Flags and output may still change before v0.1, so pin the version you use.
+
+    Start with [`asplanned policy`](quickstart.md#2-see-what-the-plan-needs): it shows what a plan needs, or that it isn't supported, and changes nothing. [Before you use it in production](production.md) has a short checklist.
+
+## If something is missing
+
+asplanned doesn't cover every resource type and setup yet. If it refuses your plan, or lacks something you need, [open an issue](https://github.com/geek0ps/asplanned/issues) or [contribute it](https://github.com/geek0ps/asplanned/blob/main/CONTRIBUTING.md). [Supported types](supported-types.md) lists what works today.
 
 ## Why
 

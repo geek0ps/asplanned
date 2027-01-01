@@ -74,6 +74,7 @@ nav:
   - Guides:
       - GitHub Actions: github-actions.md
       - Other CI systems: other-ci.md
+      - Use it in production: production.md
       - Settings file: settings.md
       - State in S3: state.md
       - Atlantis: atlantis.md
