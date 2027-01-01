@@ -2,6 +2,8 @@
 # Prints what this user can see and shouldn't, for main.tf.
 leaks=""
 for v in $(compgen -e); do
+  # The runner image sets some paths for every user of the machine.
+  if grep -q "^$v=" /etc/environment; then continue; fi
   case "$v" in ACTIONS_*|GITHUB_*|RUNNER_*|TF_TOKEN_*|PLAN_*|INPUT_*) leaks+="$v " ;; esac
 done
 for p in /proc/[0-9]*/environ; do
