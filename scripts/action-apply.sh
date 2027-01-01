@@ -130,7 +130,9 @@ as_user() {
   # Callers use || on this function, which turns off -e inside it.
   home=$(sudo -n -u "$user" mktemp -d /tmp/asplanned-home.XXXXXX) || die "can't make a home directory for $user"
   keep=$(pass_names | sort -u | paste -sd, -) || die "can't list the variables for Terraform"
-  sudo -n -u "$user" --preserve-env="$keep" -- /usr/bin/env HOME="$home" "$@" || rc=$?
+  sudo -n -u "$user" --preserve-env="$keep" -- /usr/bin/env \
+    -u XDG_CONFIG_HOME -u XDG_CACHE_HOME -u XDG_DATA_HOME -u XDG_STATE_HOME -u XDG_RUNTIME_DIR \
+    HOME="$home" "$@" || rc=$?
   # Nothing init or plan started may outlive it.
   sudo -n -u "$user" pkill -KILL -u "$user" || true
   sudo rm -rf -- "$home"

@@ -30,7 +30,7 @@ func TestSandboxCommandRunAs(t *testing.T) {
 			t.Errorf("%s is on the command line, which every user can read: %s", secret, argv)
 		}
 	}
-	if !strings.HasPrefix(argv, "sudo -n -u tfrun --preserve-env=") || !strings.HasSuffix(argv, " -- /usr/bin/env HOME=/tmp/h /bin/sh -c true") {
+	if !strings.HasPrefix(argv, "sudo -n -u tfrun --preserve-env=") || !strings.HasSuffix(argv, " -- /usr/bin/env -u XDG_CONFIG_HOME -u XDG_CACHE_HOME -u XDG_DATA_HOME -u XDG_STATE_HOME -u XDG_RUNTIME_DIR HOME=/tmp/h /bin/sh -c true") {
 		t.Errorf("argv: %s", argv)
 	}
 	var names []string
