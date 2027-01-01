@@ -23,4 +23,4 @@ A plan that is refused, or an apply that is denied something it needs, is a bug:
 
 ## Supported versions
 
-Only the latest release gets fixes. asplanned is in beta, so try it on a test or staging account first.
+Only the latest release gets fixes, so upgrade when there is a new one.

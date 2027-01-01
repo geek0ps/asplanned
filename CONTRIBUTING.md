@@ -1,5 +1,9 @@
 # Contributing
 
+## Ask for something that's missing
+
+If a resource type, backend or CI system you need isn't supported, [open an issue](https://github.com/geek0ps/asplanned/issues) and say what you're trying to do. If you'd like to build it yourself, say so in the issue, so nobody does the same work twice. Small fixes can go straight to a pull request.
+
 ## Report a problem
 
 The most useful report is a plan that asplanned refused, or an apply that got AccessDenied for something the plan includes. [Open an issue](https://github.com/geek0ps/asplanned/issues) with:
